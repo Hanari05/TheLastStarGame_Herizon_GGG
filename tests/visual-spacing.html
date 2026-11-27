@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="vi">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<base href="/">
+<title>Kiểm tra tiếp xúc và dây treo — 3 map</title>
+<style>
+body{margin:0;padding:20px;background:#020617;color:#e2e8f0;font:14px system-ui}h1{font-size:22px}main{display:flex;gap:18px;flex-wrap:wrap}section{width:min(360px,100%)}canvas{width:100%;aspect-ratio:9/16;border:1px solid #334155;border-radius:12px}output{display:block;line-height:1.6;padding:10px 0;color:#a7f3d0}p{color:#94a3b8}
+</style>
+<h1>Tiếp xúc khối và điểm móc dây — 3 map</h1>
+<p>Cảnh kiểm tra dùng Block, Camera, Background và PNG thật. Không thay đổi tiến trình đã lưu.</p>
+<main id="scenes"></main>
+<script type="module">
+import { Block } from '/js/block.js';
+import { Camera } from '/js/camera.js';
+import { ASSETS, assetLoader } from '/js/assets.js';
+import { ParallaxBackground } from '/js/background.js';
+import { CONFIG } from '/js/config.js';
+
+await Promise.all([...Object.values(ASSETS.BLOCKS), ...Object.values(ASSETS.BACKGROUNDS)].map(async src => {
+  const img=assetLoader.getImage(src);
+  try { await img.decode(); img.isLoaded=true; } catch { img.isLoaded=false; }
+}));
+for(let level=1;level<=3;level++){
+  const section=document.createElement('section');
+  section.innerHTML=`<h2>Map ${level}</h2><canvas width="450" height="800"></canvas><output>Đang kiểm tra…</output>`;
+  document.querySelector('#scenes').append(section);
+  const canvas=section.querySelector('canvas'),ctx=canvas.getContext('2d');
+  const camera=new Camera(),bg=new ParallaxBackground(),src=ASSETS.BLOCKS[`map${level}`];
+  const height=width=>Block.heightForAsset(width,src,40);
+  const foundationBottom=CONFIG.LEVELS[level].foundationBottom ?? 784;
+  let top=new Block(150,foundationBottom-height(150),150,height(150),'blue',true,src);
+  const blocks=[top]; let error=0;
+  for(const width of [140,120,150,130]){
+    const next=new Block(225,0,width,height(width),'blue',false,src);
+    next.y=next.getLandingY(top);next.drop();next.checkLanding(top);
+    error=Math.max(error,Math.abs(next.y-next.getLandingY(top)));blocks.push(next);top=next;
+  }
+  const hanging=new Block(225,-8,130,height(130),'blue',false,src);
+  hanging.setSuspension(top.y,0);hanging.swingTimer=level===2?-.6:.7;hanging.calculateArcPosition();
+  bg.render(ctx,camera,level,4);for(const block of blocks)block.render(ctx,camera);hanging.render(ctx,camera);
+  const a=hanging.attachment;
+  const ropeError=Math.abs(Math.hypot(a.x-hanging.pivotX,a.y-hanging.pivotY)-hanging.ropeLength);
+  section.querySelector('output').textContent=`5 tầng · sai số tiếp xúc ${error.toFixed(5)} px · sai số đầu dây ${ropeError.toFixed(5)} px · ảnh ${assetLoader.getImage(src).isLoaded?'đã nạp':'lỗi'}`;
+}
+</script>
+</html>

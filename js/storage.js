@@ -1,66 +1,89 @@
+import { CONFIG } from './config.js';
+
+const LEVELS = Object.keys(CONFIG.LEVELS).map(Number);
+const RANKS = ['-', 'C', 'B', 'A', 'S'];
+const validLevel = level => Number.isInteger(level) && LEVELS.includes(level);
+
+function normalize(raw) {
+  const source = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+  const levelList = value => Array.isArray(value)
+    ? [...new Set(value.filter(validLevel))].sort((a, b) => a - b) : [];
+  const unlockedLevels = [...new Set([1, ...levelList(source.unlockedLevels)])].sort((a, b) => a - b);
+  const completedLevels = levelList(source.completedLevels);
+  const bestScores = {};
+  const bestRanks = {};
+  for (const level of LEVELS) {
+    const score = source.bestScores?.[level];
+    bestScores[level] = Number.isFinite(score)
+      ? Math.max(0, Math.min(CONFIG.LEVELS[level].targetBlocks * 10, score)) : 0;
+    const rank = source.bestRanks?.[level];
+    bestRanks[level] = RANKS.includes(rank) ? rank : '-';
+    // Repair saves affected by the previous bestRanks overwrite bug.
+    if (completedLevels.includes(level)) bestRanks[level] = 'S';
+  }
+  return { unlockedLevels, completedLevels, bestScores, bestRanks, introSeen: source.introSeen === true };
+}
+
 export class StorageManager {
   constructor() {
     this.STORAGE_KEY = 'THE_LAST_STAR_DATA_V2';
     this.data = this.load();
   }
 
-  // Khởi tạo mặc định nếu chưa từng chơi
   load() {
+    let raw;
     try {
-      const raw = localStorage.getItem(this.STORAGE_KEY);
-      if (raw) return JSON.parse(raw);
-    } catch (e) {
-      console.warn('LocalStorage error:', e);
+      raw = JSON.parse(localStorage.getItem(this.STORAGE_KEY));
+    } catch (error) {
+      console.warn('Không đọc được dữ liệu lưu, dùng dữ liệu mặc định.', error);
     }
-
-    const defaultData = {
-      unlockedLevels: [1],   // Mở map mới (được phép chơi)
-      completedLevels: [],   // CHỈ HOÀN THÀNH KHI ĐẠT RANK S
-      bestRanks: { 1: '-', 2: '-', 3: '-' },
-      bestScores: { 1: 0, 2: 0, 3: 0 }
-    };
-    this.save(defaultData);
-    return defaultData;
+    return normalize(raw);
   }
 
-  save(customData = null) {
-    if (customData) this.data = customData;
+  save() {
     try {
       localStorage.setItem(this.STORAGE_KEY, JSON.stringify(this.data));
-    } catch (e) {}
+      return true;
+    } catch {
+      return false; // The in-memory game remains playable when storage is unavailable.
+    }
   }
 
-  // Mở khóa map tiếp theo (không yêu cầu phải có rank S)
-  unlockLevel(lvl) {
-    if (!this.data.unlockedLevels.includes(lvl) && lvl <= 3) {
-      this.data.unlockedLevels.push(lvl);
+  isLevelUnlocked(level) {
+    return validLevel(level) && this.data.unlockedLevels.includes(level);
+  }
+
+  getContinueLevel() {
+    return Math.max(...this.data.unlockedLevels);
+  }
+
+  unlockLevel(level) {
+    if (!validLevel(level)) return false;
+    if (!this.isLevelUnlocked(level)) {
+      this.data.unlockedLevels.push(level);
+      this.data.unlockedLevels.sort((a, b) => a - b);
       this.save();
     }
+    return true;
   }
 
-  // Ghi nhận kết quả map: Bắt buộc starsGot === 3 mới unlockLevel kế tiếp
-  recordMapResult(lvl, score, rank, starsGot) {
-    // 1. Cập nhật Điểm & Rank cao nhất
-    if (score > (this.data.bestScores[lvl] || 0)) {
-      this.data.bestScores[lvl] = score;
+  recordMapResult(level, score, rank, starsGot) {
+    if (!validLevel(level) || !Number.isFinite(score) || score < 0 ||
+        !RANKS.slice(1).includes(rank) || !Number.isInteger(starsGot) || starsGot < 0 || starsGot > 3) {
+      return false;
     }
-    this.data.bestRanks[lvl] = rank;
-
-    // 2. KHÓA CHẶT TIẾN TRÌNH: CHỈ KHI ĐỦ 3/3 SAO MỚI MỞ KHÓA MAP TIẾP THEO
-    if (starsGot === 3 && lvl < 3) {
-      this.unlockLevel(lvl + 1);
+    const maxScore = CONFIG.LEVELS[level].targetBlocks * 10;
+    this.data.bestScores[level] = Math.max(this.data.bestScores[level], Math.min(score, maxScore));
+    if (RANKS.indexOf(rank) > RANKS.indexOf(this.data.bestRanks[level])) {
+      this.data.bestRanks[level] = rank;
     }
-
-    // 3. Đánh giá hoàn thành map (khi đạt Rank S)
-    if (rank === 'S' && !this.data.completedLevels.includes(lvl)) {
-      this.data.completedLevels.push(lvl);
-    }
-
-    this.save();
+    if (starsGot === 3 && level < Math.max(...LEVELS)) this.unlockLevel(level + 1);
+    if (rank === 'S' && !this.isMapCompleted(level)) this.data.completedLevels.push(level);
+    return this.save();
   }
 
-  isMapCompleted(lvl) {
-    return this.data.completedLevels.includes(Number(lvl));
+  isMapCompleted(level) {
+    return validLevel(level) && this.data.completedLevels.includes(level);
   }
 
   markIntroSeen() {

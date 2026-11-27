@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="vi"><meta charset="utf-8"><base href="/"><title>Kiểm tra gameplay đủ 3 map</title>
+<link rel="stylesheet" href="/css/style.css">
+<style>body{display:block;overflow:auto;background:#101425;color:#eee;padding:16px;font:13px system-ui}nav{display:flex;gap:8px;flex-wrap:wrap}button{padding:12px;background:#226381;color:white;border:1px solid #aad;border-radius:8px}pre{white-space:pre-wrap}#game-container{width:320px;height:569px;margin:16px auto}</style>
+<h1>Gameplay: gió/chim/mưa bật, Canvas thật, không ghi tiến trình</h1>
+<nav><button id="run-all">Chạy đủ 3 map</button><button id="run-map3">Chạy lại map 3</button><button id="reproduce">Tình huống kẹt tầng 10</button></nav>
+<pre id="report">Đang tải…</pre>
+<script type="module">
+import {Game} from '/js/game.js';
+import {Block,BlockState} from '/js/block.js';
+import {CONFIG} from '/js/config.js';
+import {ASSETS} from '/js/assets.js';
+const markup=new DOMParser().parseFromString(await(await fetch('/index.html')).text(),'text/html');
+document.body.append(markup.getElementById('game-container'));
+const game=new Game(document.getElementById('gameCanvas'));
+game.storage.data=structuredClone(game.storage.data);game.storage.save=()=>true;game.settings.save=()=>true;
+game.storage.data.unlockedLevels=[1,2,3];game.showMainMenu();
+const output=document.getElementById('report'), originalUpdate=game.update.bind(game), random=Math.random;
+let active=false, levels=[], results=[], age=0, falling=null, fallingAge=0, frames=0, heartbeat=performance.now(), failure=null, seed=1, repro=false;
+const publish=()=>{output.textContent=JSON.stringify({running:active,scene:game.state,map:game.currentLevel,floor:game.floor,lives:game.lives,wind:Math.round(game.hazards.storm.wind),rain:game.hazards.storm.drops.length,frames,results,failure},null,2);};
+function finish(){active=false;Math.random=random;publish();}
+window.addEventListener('error',event=>{failure=String(event.error||event.message);finish();});
+window.addEventListener('unhandledrejection',event=>{failure=String(event.reason);finish();});
+function begin(queue){
+  seed=1;Math.random=()=>((seed=Math.imul(seed,1664525)+1013904223)>>>0)/4294967296;
+  results=[];failure=null;levels=[...queue];age=0;falling=null;fallingAge=0;repro=false;
+  game.startLevel(levels.shift());active=true;publish();
+}
+document.getElementById('run-all').onclick=()=>begin([1,2,3]);
+document.getElementById('run-map3').onclick=()=>begin([3]);
+document.getElementById('reproduce').onclick=()=>{
+  begin([3]);const src=ASSETS.BLOCKS.map3;
+  const top=new Block(170.29460095439467,27.874415935672417,135,Block.heightForAsset(135,src,42),'blue',true,src);
+  const block=new Block(225,0,120,Block.heightForAsset(120,src,40),'blue',false,src);
+  block.x=209.82689860156265;block.y=-39.12855453216384;block.drop();
+  game.floor=10;game.landedBlocks=[top];game.currentBlock=block;game.camera.y=-500;
+  Object.assign(game.hazards.storm,{wind:65.34432042046438,windTarget:65.34432042046438,windTimer:10});
+  repro=true;
+};
+game.update=dt=>{
+  heartbeat=performance.now();frames++;
+  if(!active){originalUpdate(dt);return;}
+  for(let step=0;step<6&&active;step++){
+    if(repro){originalUpdate(1/30);results.push({map:3,fromFloor:10,toFloor:game.floor,passed:game.floor===11});finish();break;}
+    if(game.state==='result'){
+      results.push({map:game.currentLevel,floors:game.floor,lives:game.lives,stars:game.stars.collectedCount,passed:game.floor===CONFIG.LEVELS[game.currentLevel].targetBlocks});
+      if(!levels.length){finish();break;}
+      game.startLevel(levels.shift());age=0;falling=null;
+    }
+    if(game.state!=='playing'){failure=`Unexpected state: ${game.state}`;finish();break;}
+    const block=game.currentBlock,top=game.landedBlocks.at(-1);
+    if(block.state===BlockState.SWINGING){
+      age+=1/30;
+      if(age>=.5){block.x=top.x+(top.width-block.width)/2-(game.currentLevel===3?game.hazards.storm.wind*.13:0);game.dropBlock();age=0;}
+    }
+    originalUpdate(1/30);
+    if(game.currentBlock===block&&block.isFalling()){
+      fallingAge=falling===block?fallingAge+1/30:0;falling=block;
+      if(fallingAge>3){failure=`Block stalled at map ${game.currentLevel}, floor ${game.floor}`;finish();}
+    }else{falling=null;fallingAge=0;}
+  }
+};
+setInterval(()=>{if(active&&performance.now()-heartbeat>2000&&!document.hidden){failure='Main animation loop stopped';finish();}publish();},250);
+publish();
+</script></html>

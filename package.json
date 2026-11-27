@@ -1,0 +1,10 @@
+{
+  "name": "the-last-star",
+  "version": "0.8.1",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=24" },
+  "scripts": {
+    "test": "node --test --test-isolation=none --test-concurrency=1 tests/storage.test.js tests/physics.test.js tests/gameplay.test.js tests/spacing.test.js tests/audio.test.js"
+  }
+}

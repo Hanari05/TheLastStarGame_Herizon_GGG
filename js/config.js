@@ -3,22 +3,15 @@ export const CONFIG = {
   CANVAS_HEIGHT: 800,
   MAX_LIVES: 3,
   // Thông số Level & Test
-  TARGET_BLOCKS: 20,
-  DEBUG_FAST_WIN: false,
-  
-  // Khối nhà mặc định
-  BLOCK_WIDTH: 140,
-  BLOCK_HEIGHT: 45,
-  DROP_SPEED: 850,     
-  BASE_SWING_SPEED: 220, 
-  SPEED_INCREMENT: 4.5,  
+  DEBUG: false,
 
-  // Dung sai tính điểm 
-  PERFECT_TOLERANCE: 4, 
+  // Khối nhà mặc định
+  DROP_SPEED: 980, // px/s
 
   LEVELS: {
     1: {
       name: 'Ngoại Ô Thành Phố',
+      foundationBottom: 680, // Leave the lawn visible below the foundation, as in Figma.
       targetBlocks: 15,
       starMilestones: [4, 9, 14], // Xuất hiện sao ở các mốc block
       blockVariations: [
@@ -50,6 +43,9 @@ export const CONFIG = {
   },
   // 1. THÔNG SỐ ĐUNG ĐƯA CON LẮC VÒNG CUNG (PENDULUM ARC)
   ROPE_LENGTH: 280,           // Chiều dài sợi dây ánh sáng
+  ROPE_PIVOT_SCREEN_Y: -8,   // Rope enters from above the viewport, behind the HUD.
+  DROP_GAP: 165,             // Clear space above the tower at the center of the swing.
+  SWING_REACH: 130,          // Horizontal swing reach, independent of rope length.
   BASE_SWING_SPEED: 2.1,      // Tốc độ lắc (rad/s)
   MAX_SWING_ANGLE: 0.48,      // Biên độ góc lắc (~37 độ tạo đường cong võng rõ rệt)
 
@@ -60,22 +56,23 @@ export const CONFIG = {
     B: 0.55, // Điểm >= 55% -> RANK B
     C: 0.00  // Dưới 55% -> RANK C
   },
-  // Thang điểm theo tỷ lệ Overlap diện tích GDD Mục 8.1
+  // Điểm theo overlap / min(width khối rơi, width đế).
+  // Điều kiện đỡ tối thiểu (25% khối rơi) được kiểm tra riêng.
   OVERLAP_RULES: [
     { minRatio: 0.95, score: 10, feedback: 'HOÀN HẢO' },
     { minRatio: 0.80, score: 8, feedback: 'RẤT TỐT' },
     { minRatio: 0.60, score: 6, feedback: 'TỐT' },
     { minRatio: 0.40, score: 4, feedback: 'OK' },
     { minRatio: 0.25, score: 2, feedback: 'NGUY HIỂM' }
-  ], 
-  
+  ],
+
   SEAGULL_SPAWN_INTERVAL: 3.5,
   SEAGULL_SPEED: 180,
   SEAGULL_DEFLECTION: 35,
   WHIRLWIND_RADIUS: 90,
   WHIRLWIND_PULL_FORCE: 95,
   MAX_WIND_FORCE: 160,
-  RAIN_COUNT: 75,
+  RAIN_COUNT: 36,
 
   // --- DEV-10 & DEV-11: CẤU HÌNH ITEM & ESG ---
   ITEM_TYPES: {

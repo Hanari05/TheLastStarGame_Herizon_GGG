@@ -1,0 +1,52 @@
+{
+  "music": {
+    "menu": {
+      "source": "1-angel_choir.wav",
+      "originalSeconds": 197.04,
+      "trimStartSeconds": 0.0,
+      "trimEndSeconds": 197.04,
+      "crossfadeSeconds": 3,
+      "loopSeconds": 194.04,
+      "bytes": 3105836
+    },
+    "map1": {
+      "source": "8-heavenly_refuge.wav",
+      "originalSeconds": 234.12,
+      "trimStartSeconds": 0.0,
+      "trimEndSeconds": 233.3,
+      "crossfadeSeconds": 3,
+      "loopSeconds": 230.3,
+      "bytes": 3686444
+    },
+    "map2": {
+      "source": "5-flight_of_the_soul.wav",
+      "originalSeconds": 222.0,
+      "trimStartSeconds": 0.0,
+      "trimEndSeconds": 220.3,
+      "crossfadeSeconds": 3,
+      "loopSeconds": 217.3,
+      "bytes": 3478508
+    },
+    "map3": {
+      "source": "3-echoes_of_edem.wav",
+      "originalSeconds": 304.28,
+      "trimStartSeconds": 0.6,
+      "trimEndSeconds": 304.28,
+      "crossfadeSeconds": 3,
+      "loopSeconds": 300.68,
+      "bytes": 4812524
+    }
+  },
+  "musicCreator": "ithappy studios",
+  "musicLicense": "See licenses/Gates-of-Heaven-Music-License.pdf. Audio embedded in this game only; not a standalone music distribution.",
+  "sfxSources": [
+    "https://kenney.nl/assets/interface-sounds",
+    "https://kenney.nl/assets/music-jingles"
+  ],
+  "sfxLicense": "CC0",
+  "sfx": {
+    "drop": "drop_001.ogg",
+    "win": "jingles_PIZZI10.ogg",
+    "lose": "jingles_PIZZI01.ogg"
+  }
+}

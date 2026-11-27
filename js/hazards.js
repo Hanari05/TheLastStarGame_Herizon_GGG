@@ -14,15 +14,20 @@ export class Seagull {
 
   update(dt) {
     this.x += this.speed * dt;
-    this.wingAngle += dt * 12; 
+    this.wingAngle += dt * 12;
   }
 
   isOutOfScreen() {
     return this.direction === 1 ? this.x > CONFIG.CANVAS_WIDTH + 60 : this.x < -60;
   }
 
+  get bounds() {
+    return { left: this.x - this.width / 2, right: this.x + this.width / 2,
+      top: this.y - this.height / 2, bottom: this.y + this.height / 2 };
+  }
+
   render(ctx, camera) {
-    if (!camera.isVisible(this.y, this.height)) return;
+    if (!camera.isVisible(this.bounds.top, this.height)) return;
     const renderY = this.y - camera.y;
 
     ctx.save();
@@ -70,8 +75,10 @@ export class Whirlwind {
   }
 
   applyForce(block, dt) {
+    if (!block.isFalling()) return;
     const blockCenter = block.x + block.width / 2;
-    const dist = Math.abs(blockCenter - this.x);
+    const blockCenterY = block.y + block.height / 2;
+    const dist = Math.hypot(blockCenter - this.x, blockCenterY - this.y);
 
     if (dist < this.radius) {
       const pullDir = this.x > blockCenter ? 1 : -1;
@@ -111,8 +118,8 @@ export class StormSystem {
       this.drops.push({
         x: Math.random() * CONFIG.CANVAS_WIDTH,
         y: Math.random() * CONFIG.CANVAS_HEIGHT,
-        length: 12 + Math.random() * 10,
-        speed: 750 + Math.random() * 300
+        length: 8 + Math.random() * 7,
+        speed: 520 + Math.random() * 220
       });
     }
   }
@@ -125,7 +132,7 @@ export class StormSystem {
     }
     this.wind += (this.windTarget - this.wind) * (dt * 1.5);
 
-    if (block) {
+    if (block?.isFalling()) {
       block.applyDrift(this.wind * dt);
     }
 
@@ -144,8 +151,8 @@ export class StormSystem {
 
   render(ctx) {
     ctx.save();
-    ctx.strokeStyle = 'rgba(186, 230, 253, 0.45)';
-    ctx.lineWidth = 1.2;
+    ctx.strokeStyle = 'rgba(186, 230, 253, 0.3)';
+    ctx.lineWidth = 1;
 
     ctx.beginPath();
     for (const drop of this.drops) {
@@ -174,6 +181,7 @@ export class HazardManager {
     this.seagulls = [];
     this.whirlwinds = [];
     this.seagullTimer = 0;
+    this.storm = new StormSystem();
   }
 
   setupLevel(level, topBlockY) {
@@ -184,7 +192,7 @@ export class HazardManager {
   }
 
   update(dt, level, currentBlock, topBlockY) {
-    if (level === 1) return; 
+    if (level === 1) return;
 
     if (level === 2) {
       this.seagullTimer -= dt;
@@ -200,11 +208,12 @@ export class HazardManager {
         bird.update(dt);
 
         if (currentBlock && !bird.hasCollided && currentBlock.isFalling()) {
+          const bounds = bird.bounds;
           if (
-            bird.x < currentBlock.x + currentBlock.width &&
-            bird.x + bird.width > currentBlock.x &&
-            bird.y < currentBlock.y + currentBlock.height &&
-            bird.y + bird.height > currentBlock.y
+            bounds.left < currentBlock.x + currentBlock.width &&
+            bounds.right > currentBlock.x &&
+            bounds.top < currentBlock.y + currentBlock.height &&
+            bounds.bottom > currentBlock.y
           ) {
             bird.hasCollided = true;
             const deflectDir = bird.direction;
@@ -218,7 +227,7 @@ export class HazardManager {
       }
 
       for (const w of this.whirlwinds) {
-        w.y = topBlockY - 100; 
+        w.y = topBlockY - 100;
         w.update(dt);
         if (currentBlock) {
           w.applyForce(currentBlock, dt);

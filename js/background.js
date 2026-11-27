@@ -1,4 +1,5 @@
 import { CONFIG } from './config.js';
+import { ASSETS, assetLoader } from './assets.js';
 
 export class ParallaxBackground {
   constructor() {
@@ -26,6 +27,25 @@ export class ParallaxBackground {
 
   render(ctx, camera, level, floor) {
     const camY = camera.y;
+    const mapAsset = assetLoader.getImage(ASSETS.BACKGROUNDS[`map${level}`]);
+
+    // Every frame covers the viewport, including while an image loads/fails.
+    ctx.fillStyle = '#020617';
+    ctx.fillRect(0, 0, CONFIG.CANVAS_WIDTH, CONFIG.CANVAS_HEIGHT);
+
+    if (mapAsset?.isLoaded && mapAsset.naturalWidth > 0 && mapAsset.naturalHeight > 0) {
+      const scale = Math.max(CONFIG.CANVAS_WIDTH / mapAsset.naturalWidth,
+        CONFIG.CANVAS_HEIGHT / mapAsset.naturalHeight);
+      const mapWidth = Math.max(CONFIG.CANVAS_WIDTH, mapAsset.naturalWidth * scale);
+      const mapHeight = Math.max(CONFIG.CANVAS_HEIGHT, mapAsset.naturalHeight * scale);
+      const groundY = ASSETS.BACKGROUND_GROUND_Y?.[`map${level}`];
+      const groundScreenY = ASSETS.BACKGROUND_GROUND_SCREEN_Y?.[`map${level}`] ?? CONFIG.CANVAS_HEIGHT - 16;
+      const originY = Number.isFinite(groundY)
+        ? groundScreenY - groundY * scale : CONFIG.CANVAS_HEIGHT - mapHeight;
+      const mapY = Math.min(0, Math.max(CONFIG.CANVAS_HEIGHT - mapHeight, originY - camY));
+      ctx.drawImage(mapAsset, (CONFIG.CANVAS_WIDTH - mapWidth) / 2, mapY, mapWidth, mapHeight);
+      return;
+    }
 
     if (level === 1) {
       // --- NỀN LEVEL 1: THÀNH PHỐ ĐÊM DUSK TO NIGHT ---

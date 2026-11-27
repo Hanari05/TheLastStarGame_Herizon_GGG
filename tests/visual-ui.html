@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><base href="/"><title>Kiểm tra giao diện</title>
+<link rel="stylesheet" href="/css/style.css">
+<style>body{flex-direction:column;gap:12px;padding:8px;overflow:auto}nav{display:flex;gap:5px;flex-wrap:wrap;justify-content:center}nav button{padding:5px 9px;background:#25405b;color:white;border:1px solid #789;border-radius:5px;font-size:11px}:root{--available-height:calc(100dvh - 85px)}#game-container{flex-shrink:0}#status{font:11px system-ui;color:#cdd}</style>
+<nav id="cases"><button data-case="intro">Intro</button><button data-case="story">Truyện</button><button data-case="menu">Menu</button><button data-case="settings">Cài đặt</button><button data-case="win">Thắng</button><button data-case="lose">Thua</button><button data-case="map1">Map 1</button><button data-case="map2">Map 2</button><button data-case="map3">Map 3</button><button data-action="land">Thả chuẩn</button><button data-width="320">320 px</button><button data-width="450">450 px</button></nav><output id="status">Chỉ kiểm tra; không ghi tiến trình.</output>
+<script type="module">
+import { Game } from '/js/game.js';
+import { CONFIG } from '/js/config.js';
+const markup = new DOMParser().parseFromString(await (await fetch('/index.html')).text(), 'text/html');
+document.body.append(markup.getElementById('game-container'));
+const game = new Game(document.getElementById('gameCanvas'));
+// This fixture uses a copy of the progress and disables persistence before any action.
+game.storage.data = structuredClone(game.storage.data);
+game.storage.save = () => true;
+game.settings.save = () => true;
+game.storage.data.unlockedLevels = [1,2,3];
+game.storage.data.introSeen = true;
+game.showIntro();
+game.hazards.update = () => {}; // Deterministic placement for visual animation checks.
+document.getElementById('cases').addEventListener('click', event => {
+  const kind = event.target.dataset.case;
+  if (event.target.dataset.action === 'land' && game.state === 'playing') {
+    const top = game.landedBlocks.at(-1);
+    game.currentBlock.x = top.x + (top.width - game.currentBlock.width) / 2;
+    game.dropBlock();
+    return;
+  }
+  if (event.target.dataset.width) {
+    document.getElementById('game-container').style.width = `min(${event.target.dataset.width}px, 100vw, calc(var(--available-height) * .5625))`;
+    return;
+  }
+  if (!kind) return;
+  game.showMainMenu();
+  if(kind==='intro') game.showIntro();
+  if(kind==='story') game.showOpeningStory();
+  if(kind==='settings') { game.startLevel(1); game.openSettings(); }
+  if(/^map[123]$/.test(kind)) game.startLevel(Number(kind.at(-1)));
+  if(kind==='win') { game.startLevel(1);game.floor=CONFIG.LEVELS[1].targetBlocks;game.score=150;game.stars.collectedCount=3;game.updateHUD();game.handleLevelCompletion(); }
+  if(kind==='lose') { game.startLevel(1);game.lives=1;game.floor=6;game.score=40;game.handleMiss('Kiểm tra'); }
+  document.getElementById('status').textContent = `Cảnh: ${kind} · Chỉ kiểm tra; không ghi tiến trình.`;
+});
+</script></html>

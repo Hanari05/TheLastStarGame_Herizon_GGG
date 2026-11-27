@@ -1,4 +1,5 @@
 import { CONFIG } from './config.js';
+import { sweepsCollectible } from './collision.js';
 
 export class MemoryStar {
   constructor(y, index) {
@@ -8,15 +9,21 @@ export class MemoryStar {
     this.index = index; // 1, 2, hoặc 3
     this.collected = false;
     this.pulse = Math.random() * Math.PI;
+    this.previousY = this.renderY;
+  }
+
+  get renderY() {
+    return this.y + Math.sin(this.pulse) * 4;
   }
 
   update(dt) {
+    this.previousY = this.renderY;
     this.pulse += dt * 4;
   }
 
   render(ctx, camera) {
     if (this.collected || !camera.isVisible(this.y, this.size)) return;
-    const renderY = this.y - camera.y + Math.sin(this.pulse) * 4;
+    const renderY = this.renderY - camera.y;
 
     ctx.save();
     ctx.textAlign = 'center';
@@ -41,31 +48,27 @@ export class StarManager {
     this.stars = [];
     this.collectedCount = 0;
 
-    // Đặt 3 sao tại độ cao tương ứng với các block milestone
-    const milestones = levelConfig.starMilestones;
-    milestones.forEach((floorIndex, idx) => {
-      // Mỗi block cao tầm 42px, đặt sao lơ lửng ngay vùng block đó
-      const starY = baseBlockY - (floorIndex * 42) - 40;
-      this.stars.push(new MemoryStar(starY, idx + 1));
-    });
+    this.milestones = [...levelConfig.starMilestones];
+    this.spawnedFloors = new Set();
   }
 
-  checkCollision(fallingBlock) {
+  spawnForFloor(floor, topY) {
+    const index = this.milestones.indexOf(floor);
+    if (index < 0 || this.spawnedFloors.has(floor)) return;
+    this.spawnedFloors.add(floor);
+    this.stars.push(new MemoryStar(topY - CONFIG.DROP_GAP * 0.55, index + 1));
+  }
+
+  checkCollision(fallingBlock, previous = fallingBlock) {
+    let collected = 0;
     for (const star of this.stars) {
-      if (!star.collected) {
-        if (
-          star.x >= fallingBlock.x &&
-          star.x <= fallingBlock.x + fallingBlock.width &&
-          star.y >= fallingBlock.y &&
-          star.y <= fallingBlock.y + fallingBlock.height + 20
-        ) {
-          star.collected = true;
-          this.collectedCount++;
-          return true;
-        }
+      if (!star.collected && sweepsCollectible(fallingBlock, previous, star, star.renderY, star.previousY)) {
+        star.collected = true;
+        this.collectedCount++;
+        collected++;
       }
     }
-    return false;
+    return collected;
   }
 
   update(dt) {

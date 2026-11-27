@@ -4,512 +4,682 @@ import { Block, BlockState } from './block.js';
 import { HazardManager } from './hazards.js';
 import { StarManager } from './stars.js';
 import { ParallaxBackground } from './background.js';
-import { ASSETS, soundManager, assetLoader } from './assets.js';
+import { ASSETS, soundManager } from './assets.js';
+import { StorageManager } from './storage.js';
+import { SettingsStore } from './settings.js';
+import { StarClimber } from './star-climber.js';
 
 export class Game {
   constructor(canvas) {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
-
+    const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = CONFIG.CANVAS_WIDTH * pixelRatio;
+    canvas.height = CONFIG.CANVAS_HEIGHT * pixelRatio;
+    this.ctx.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
     this.camera = new Camera();
     this.hazards = new HazardManager();
     this.stars = new StarManager();
     this.bg = new ParallaxBackground();
-
+    this.character = new StarClimber({ reducedMotion: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true });
+    this.storage = new StorageManager();
+    this.settings = new SettingsStore();
+    this.selectedLevel = this.storage.getContinueLevel();
+    this.storyIndex = 0;
     this.currentLevel = 1;
     this.landedBlocks = [];
     this.currentBlock = null;
     this.lives = CONFIG.MAX_LIVES;
     this.score = 0;
     this.floor = 0;
-
-    this.cumulativeInstability = 0; // Độ lệch tích lũy làm dây lắc mạnh hơn
-    this.isPaused = true; // Tạm dừng lúc đầu cho màn hình Start
-    this.isGameOver = false;
-
-    // Nội dung text dự phòng cho Ký Ức Map 1 và Map 2[cite: 5]
+    this.cumulativeInstability = 0;
+    this.runId = 0;
+    this.videoToken = 0;
+    this.runResults = {};
+    this.setState('start');
     this.memoryTexts = {
       1: {
         title: 'KÝ ỨC 1: MÁI ẤM & BẦU TRỜI SAO',
-        desc: 'Sinh linh nhìn thấy gia đình quây quần bên hiên nhà với một ngọn đèn nhỏ. Ánh sáng cần thiết cho cuộc sống vẫn có thể chan hòa cùng bóng đêm kỳ vĩ.'
+        desc: 'Gia đình quây quần bên hiên nhà với một ngọn đèn nhỏ. Ánh sáng cần thiết cho cuộc sống vẫn có thể chan hòa cùng bóng đêm kỳ vĩ.'
       },
       2: {
         title: 'KÝ ỨC 2: BIỂN CẢ VÀ ĐÈN DẪN LỐI',
-        desc: 'Những ngư dân dùng ánh sáng vừa đủ để làm việc và định hướng trên biển, nhường lại khoảng trời đêm cho các vì sao chỉ đường.'
+        desc: 'Ngư dân dùng ánh sáng vừa đủ để làm việc và định hướng trên biển, nhường lại khoảng trời đêm cho các vì sao chỉ đường.'
       }
     };
-
-    this.storyQueue = []; // Hàng đợi các trang truyện cần chiếu
     this.container = document.getElementById('game-container');
-    this.ui = {
-      floor: document.getElementById('floor-counter'),
-      target: document.getElementById('target-counter'),
-      score: document.getElementById('score-counter'),
-      hearts: document.getElementById('heart-counter'),
-      stars: document.getElementById('star-counter'),
-      levelTitle: document.getElementById('level-title'),
-      feedback: document.getElementById('combo-feedback'),
-      edgeOverlay: document.getElementById('edge-warning-overlay'),
-
-      startScreen: document.getElementById('start-screen'),
-      btnStartGame: document.getElementById('btn-start-game'),
-
-      videoOverlay: document.getElementById('video-overlay'),
-      video: document.getElementById('story-video'),
-      btnSkipVideo: document.getElementById('btn-skip-video'),
-
-      memoryModal: document.getElementById('memory-modal'),
-      memoryImg: document.getElementById('memory-img'),
-      memoryFallback: document.getElementById('memory-fallback'),
-      memoryTitle: document.getElementById('memory-title'),
-      memoryDesc: document.getElementById('memory-desc'),
-      btnCloseMemory: document.getElementById('btn-close-memory'),
-
-      endModal: document.getElementById('level-end-modal'),
-      endTitle: document.getElementById('end-title'),
-      endStars: document.getElementById('end-stars-display'),
-      endScore: document.getElementById('end-score-info'),
-      endHint: document.getElementById('end-memory-status'),
-      btnReplay: document.getElementById('btn-replay-map'),
-      btnNext: document.getElementById('btn-next-map')
+    const ids = {
+      floor: 'floor-counter', target: 'target-counter', score: 'score-counter',
+      hearts: 'heart-counter', stars: 'star-counter', levelTitle: 'level-title',
+      feedback: 'combo-feedback', edgeOverlay: 'edge-warning-overlay',
+      startScreen: 'start-screen', btnStartGame: 'btn-start-game',
+      memoryModal: 'memory-modal', memoryImg: 'memory-img', memoryFallback: 'memory-fallback',
+      memoryTitle: 'memory-title', memoryDesc: 'memory-desc', btnCloseMemory: 'btn-close-memory',
+      endModal: 'level-end-modal', endTitle: 'end-title', endStars: 'end-stars-display',
+      endScore: 'end-score-info', endHint: 'end-memory-status', btnReplay: 'btn-replay-map',
+      btnNext: 'btn-next-map', btnMute: 'btn-mute', pauseOverlay: 'pause-overlay',
+      btnResume: 'btn-resume', videoOverlay: 'video-overlay', video: 'story-video', btnSkipVideo: 'btn-skip-video',
+      btnSettings: 'btn-settings', settingsModal: 'settings-modal', btnCloseSettings: 'btn-close-settings',
+      volume: 'sound-volume', volumeValue: 'sound-volume-value', hud: 'hud',
+      introScreen: 'intro-screen', btnIntro: 'btn-intro-continue', btnSkipIntro: 'btn-skip-intro',
+      storyScreen: 'story-screen', btnStoryNext: 'btn-story-next', btnStoryBack: 'btn-story-back',
+      btnStorySkip: 'btn-story-skip', storyImage: 'story-image', storyCaption: 'story-caption', storyCounter: 'story-counter',
+      btnPrevMap: 'btn-prev-map', btnNextMap: 'btn-next-map-preview', mapName: 'menu-map-name', mapDescription: 'menu-map-description',
+      menuBackground: 'menu-background', btnStoryReplay: 'btn-story-replay',
+      loseModal: 'lose-modal', loseScore: 'lose-score', btnLoseReplay: 'btn-lose-replay', btnLoseHome: 'btn-lose-home',
+      btnResultHome: 'btn-result-home', btnSupport: 'btn-support', helpContent: 'help-content',
+      btnRestartSettings: 'btn-restart-settings',
+      btnExit: 'btn-exit', quitModal: 'quit-modal', btnCancelQuit: 'btn-cancel-quit', btnConfirmQuit: 'btn-confirm-quit'
     };
-
-    this.init();
+    this.ui = Object.fromEntries(Object.entries(ids).map(([key, id]) => [key, document.getElementById(id)]));
+    this.setupEvents();
+    this.applyAudioSettings();
+    this.updateMenu();
+    this.setState('start');
+    this.frame = this.loop.bind(this);
+    requestAnimationFrame(this.frame);
   }
 
-  init() {
-    this.setupEvents();
-    requestAnimationFrame(this.loop.bind(this));
+  setState(state) {
+    const previous = this.state;
+    this.state = state;
+    this.isPaused = state !== 'playing';
+    this.isGameOver = state === 'gameover';
+    if (this.container) this.container.dataset.state = state;
+    if (this.ui) {
+      const underlay = ['settings', 'quit'].includes(state) ? this.settingsReturnState : state;
+      for (const [key, screen] of [['introScreen', 'intro'], ['storyScreen', 'story'], ['startScreen', 'start'], ['loseModal', 'gameover'], ['quitModal', 'quit']]) {
+        this.ui[key]?.classList[underlay === screen || state === screen ? 'remove' : 'add']('hidden');
+      }
+      this.ui.hud?.classList[['playing', 'paused', 'result', 'gameover', 'victory'].includes(underlay) ? 'remove' : 'add']('hidden');
+    }
+    if (this.ui?.btnSettings) this.ui.btnSettings.disabled = ['video', 'gameover', 'quit'].includes(state);
+    if (state !== 'settings') {
+      this.ui?.settingsModal?.classList.add('hidden');
+      this.ui?.btnSettings?.setAttribute('aria-expanded', 'false');
+    }
+    const scene = ['settings', 'quit'].includes(state) ? this.settingsReturnState : state;
+    const inMap = ['playing', 'paused', 'result', 'gameover', 'memory', 'victory'].includes(scene);
+    soundManager.setMusic(scene === 'video' ? null : inMap ? `map${this.currentLevel}` : 'menu');
+    soundManager.setMusicLevel(['settings', 'quit', 'paused', 'result', 'gameover', 'victory'].includes(state) ? .15 : .34);
+    if (['intro', 'story', 'start'].includes(scene)) soundManager.prepareMusic(`map${this.selectedLevel}`);
+    else if (scene === 'playing' || scene === 'gameover') soundManager.prepareMusic('menu');
+    else if (scene === 'result' || scene === 'memory') soundManager.prepareMusic(this.currentLevel < 3 ? `map${this.currentLevel + 1}` : 'menu');
+    if (previous !== state && ['start', 'playing', 'intro', 'story', 'video', 'memory'].includes(state)) soundManager.stopEffects();
+    if (previous === 'playing' && ['result', 'gameover'].includes(state)) soundManager.play(state === 'result' ? 'win' : 'lose');
   }
 
   setupEvents() {
-    // 1. Khi bấm "BẮT ĐẦU HÀNH TRÌNH" -> Kích hoạt Video Intro
-    this.ui.btnStartGame.addEventListener('click', () => {
-      this.ui.startScreen.classList.add('hidden');
-      this.playStoryVideo('intro', () => {
-        this.startLevel(1);
-      });
-    });
-
-    // 2. Nút Bỏ qua Video
-    this.ui.btnSkipVideo.addEventListener('click', () => {
-      this.stopVideoAndContinue();
-    });
-
-    // Khi video phát xong tự động chuyển tiếp
-    this.ui.video.addEventListener('ended', () => {
-      this.stopVideoAndContinue();
-    });
-
-    // Nếu Artist chưa xuất video mp4 -> Tự động bỏ qua không để game bị kẹt
-    this.ui.video.addEventListener('error', () => {
-      console.warn('Chưa tìm thấy file video. Tự động chuyển vào gameplay.');
-      this.stopVideoAndContinue();
-    });
-
-    // 3. Đóng popup ký ức giữa màn
+    const unlockAudio = event => {
+      if (event.isTrusted && !event.repeat) soundManager.unlock();
+    };
+    window.addEventListener('pointerdown', unlockAudio, { capture: true });
+    window.addEventListener('keydown', unlockAudio, { capture: true });
+    this.ui.btnStartGame.addEventListener('click', () => this.startJourney(this.selectedLevel));
+    for (const level of Object.keys(CONFIG.LEVELS).map(Number)) {
+      document.getElementById(`btn-level-${level}`)?.addEventListener('click', () => this.selectMap(level));
+    }
     this.ui.btnCloseMemory.addEventListener('click', () => {
-      this.ui.memoryModal.classList.add('hidden');
-      if (this.currentLevel < 3) {
-        this.startLevel(this.currentLevel + 1);
-      }
+      if (this.state !== 'memory' || !this.pendingNextLevel) return;
+      this.startLevel(this.pendingNextLevel);
     });
-
-    // 4. Các nút tương tác thả khối
-    window.addEventListener('pointerdown', (e) => {
-      if (this.isPaused) return;
-      if (e.target.closest('button') || e.target.closest('.modal-overlay')) return;
+    this.canvas.addEventListener('pointerdown', event => {
+      event.preventDefault();
       this.dropBlock();
     });
-
-    window.addEventListener('keydown', (e) => {
-      if (e.code === 'Space' && !this.isPaused) this.dropBlock();
-      // Phím tắt kiểm thử nhanh cho BGK
-      if (e.key === '1') this.startLevel(1);
-      if (e.key === '2') this.startLevel(2);
-      if (e.key === '3') this.startLevel(3);
-    });
-
-    this.ui.btnReplay.addEventListener('click', () => {
-      this.ui.endModal.classList.add('hidden');
-      this.startLevel(this.currentLevel);
-    });
-
-    this.ui.btnNext.addEventListener('click', () => {
-      const nextLvl = this.currentLevel + 1;
-
-      if (this.currentLevel < 3) {
-        // CHỐT CHẶN: Nếu chưa đủ 3 sao, ngăn không cho chuyển map
-        if (this.storage && !this.storage.isLevelUnlocked(nextLvl)) {
-          this.showFeedback(`BẠN PHẢI THU ĐỦ 3 SAO ĐỂ MỞ MAP ${nextLvl}!`);
-          return;
-        }
-        this.ui.endModal.classList.add('hidden');
-        this.startLevel(nextLvl);
-      } else {
-        // Map 3 hoàn thành -> Outro
-        this.ui.endModal.classList.add('hidden');
-        this.playStoryVideo('outro', () => {
-          this.showVictoryScreen();
-        });
+    window.addEventListener('keydown', event => {
+      const runSettings = ['playing', 'paused'].includes(this.settingsReturnState);
+      const dialogControls = {
+        settings: [this.ui.btnMute, this.ui.volume, this.ui.btnCloseSettings,
+          runSettings ? this.ui.btnRestartSettings : this.ui.btnSupport, this.ui.btnExit],
+        quit: [this.ui.btnCancelQuit, this.ui.btnConfirmQuit],
+        gameover: [this.ui.btnLoseReplay, this.ui.btnLoseHome]
+      };
+      if (event.code === 'Tab' && dialogControls[this.state]) {
+        const controls = dialogControls[this.state].filter(control => control && !control.classList.contains('hidden'));
+        const index = controls.indexOf(document.activeElement);
+        const next = event.shiftKey ? (index <= 0 ? controls.length - 1 : index - 1) : (index + 1) % controls.length;
+        event.preventDefault();
+        controls[next].focus();
+        return;
+      }
+      if (event.code === 'Escape' && this.state === 'settings') {
+        event.preventDefault();
+        this.closeSettings();
+        return;
+      }
+      if (event.code === 'Escape' && this.state === 'quit') {
+        event.preventDefault(); this.ui.btnCancelQuit.click(); return;
+      }
+      if (event.repeat || event.target?.closest?.('button, input, textarea, select, [contenteditable="true"]')) return;
+      if (event.code === 'Space' && this.state === 'playing') {
+        event.preventDefault();
+        this.dropBlock();
+      }
+      if (event.code === 'Escape') this.togglePause();
+      if (CONFIG.DEBUG && ['1', '2', '3'].includes(event.key)) {
+        this.startLevel(Number(event.key), { debug: true });
       }
     });
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden && this.state === 'playing') this.togglePause();
+      soundManager.setHidden(document.hidden);
+    });
+    this.ui.btnResume?.addEventListener('click', () => this.togglePause());
+    this.ui.btnMute?.addEventListener('click', () => {
+      this.settings.muted = !this.settings.muted;
+      this.settings.save();
+      this.applyAudioSettings();
+    });
+    this.ui.btnSettings?.addEventListener('click', () => {
+      if (this.state === 'settings') this.closeSettings();
+      else this.openSettings();
+    });
+    this.ui.btnCloseSettings?.addEventListener('click', () => this.closeSettings());
+    this.ui.volume?.addEventListener('input', () => {
+      const volume = Number(this.ui.volume.value);
+      if (!Number.isFinite(volume)) return;
+      this.settings.volume = Math.max(0, Math.min(1, volume / 100));
+      this.settings.save();
+      this.applyAudioSettings();
+    });
+    this.ui.btnReplay.addEventListener('click', () => {
+      if (['result', 'victory'].includes(this.state)) this.startLevel(this.currentLevel);
+    });
+    this.ui.btnNext.addEventListener('click', () => this.advanceLevel());
+    this.ui.btnSkipVideo?.addEventListener('click', () => this.finishVideo(this.videoToken));
+    this.ui.btnIntro?.addEventListener('click', () => this.showOpeningStory());
+    this.ui.btnSkipIntro?.addEventListener('click', () => this.completeOpening());
+    this.ui.btnStoryNext?.addEventListener('click', () => {
+      if (this.state !== 'story') return;
+      if (this.storyIndex === 4) this.completeOpening();
+      else this.showStoryPanel(this.storyIndex + 1);
+    });
+    this.ui.btnStoryBack?.addEventListener('click', () => this.state === 'story' && this.showStoryPanel(this.storyIndex - 1));
+    this.ui.btnStorySkip?.addEventListener('click', () => this.completeOpening());
+    this.ui.btnStoryReplay?.addEventListener('click', () => this.showOpeningStory());
+    this.ui.btnPrevMap?.addEventListener('click', () => this.selectMap(this.selectedLevel === 1 ? 3 : this.selectedLevel - 1));
+    this.ui.btnNextMap?.addEventListener('click', () => this.selectMap(this.selectedLevel === 3 ? 1 : this.selectedLevel + 1));
+    this.ui.btnLoseReplay?.addEventListener('click', () => this.state === 'gameover' && this.startLevel(this.currentLevel));
+    this.ui.btnLoseHome?.addEventListener('click', () => this.state === 'gameover' && this.showMainMenu());
+    this.ui.btnResultHome?.addEventListener('click', () => ['result', 'victory'].includes(this.state) && this.showMainMenu());
+    this.ui.btnSupport?.addEventListener('click', () => {
+      if (this.state !== 'settings' || ['playing', 'paused', 'start'].includes(this.settingsReturnState)) return;
+      const open = this.ui.helpContent.classList.contains('hidden');
+      this.ui.helpContent.classList[open ? 'remove' : 'add']('hidden');
+      this.ui.btnSupport.setAttribute('aria-expanded', String(open));
+    });
+    this.ui.btnRestartSettings?.addEventListener('click', () => {
+      if (this.state !== 'settings' || !['playing', 'paused'].includes(this.settingsReturnState)) return;
+      this.startLevel(this.currentLevel);
+    });
+    this.ui.btnExit?.addEventListener('click', () => {
+      if (this.state !== 'settings' || this.settingsReturnState === 'start') return;
+      this.setState('quit'); this.ui.btnCancelQuit.focus();
+    });
+    this.ui.btnCancelQuit?.addEventListener('click', () => {
+      if (this.state !== 'quit') return;
+      this.setState('settings'); this.ui.settingsModal.classList.remove('hidden');
+      this.ui.btnSettings.setAttribute('aria-expanded', 'true'); this.ui.btnCloseSettings.focus();
+    });
+    this.ui.btnConfirmQuit?.addEventListener('click', () => this.state === 'quit' && this.showMainMenu());
   }
 
-  playStoryVideo(type, onComplete) {
-    this.isPaused = true;
-    this.onVideoEndCallback = onComplete;
-
-    const videoSrc = (ASSETS && ASSETS.VIDEOS && ASSETS.VIDEOS[type]) ? ASSETS.VIDEOS[type] : null;
-
-    // Nếu không có file cấu hình, tự động lướt qua ngay lập tức
-    if (!videoSrc) {
-      this.stopVideoAndContinue();
-      return;
+  updateMenu() {
+    const next = this.selectedLevel;
+    const unlocked = this.storage.isLevelUnlocked(next);
+    this.ui.btnStartGame.textContent = !unlocked ? 'CHƯA MỞ KHÓA' : next > 1 ? `TIẾP TỤC MAP ${next}` : 'CHƠI';
+    this.ui.btnStartGame.disabled = !unlocked;
+    if (this.ui.menuBackground) {
+      this.ui.menuBackground.style.backgroundImage = `url('${ASSETS.BACKGROUNDS[`map${next}`]}')`;
+      this.ui.menuBackground.classList[unlocked ? 'remove' : 'add']('map-locked');
     }
-
-    // Kiểm tra nhanh xem server có file video không trước khi gọi play()
-    fetch(videoSrc, { method: 'HEAD' })
-      .then((res) => {
-        if (res.ok) {
-          this.ui.video.src = videoSrc;
-          this.ui.videoOverlay.classList.remove('hidden');
-          this.ui.video.play().catch(() => {
-            this.stopVideoAndContinue();
-          });
-        } else {
-          console.warn(`File video [${type}] chưa có sẵn trên server. Bỏ qua video.`);
-          this.stopVideoAndContinue();
-        }
-      })
-      .catch(() => {
-        this.stopVideoAndContinue();
-      });
-  }
-
-  stopVideoAndContinue() {
-    this.ui.video.pause();
-    this.ui.videoOverlay.classList.add('hidden');
-    if (this.onVideoEndCallback) {
-      const cb = this.onVideoEndCallback;
-      this.onVideoEndCallback = null;
-      cb();
+    if (this.ui.mapName) this.ui.mapName.textContent = `MAP ${next} · ${CONFIG.LEVELS[next].name}`;
+    if (this.ui.mapDescription) this.ui.mapDescription.textContent = unlocked
+      ? `${CONFIG.LEVELS[next].targetBlocks} tầng · 3 sao ký ức · Kỷ lục ${this.storage.data.bestRanks[next]}`
+      : 'Thu đủ 3 sao ở map trước để mở khóa.';
+    for (const level of Object.keys(CONFIG.LEVELS).map(Number)) {
+      const button = document.getElementById(`btn-level-${level}`);
+      if (!button) continue;
+      button.disabled = !this.storage.isLevelUnlocked(level);
+      button.textContent = button.disabled ? `🔒 MAP ${level}` : `MAP ${level} · ${this.storage.data.bestRanks[level]}`;
+      button.setAttribute('aria-label', `Map ${level}: ${CONFIG.LEVELS[level].name}${button.disabled ? ' (đang khóa)' : ''}`);
+      button.setAttribute('aria-pressed', String(level === next));
     }
   }
 
-  startLevel(lvl) {
-    this.currentLevel = Number(lvl);
-    const lvlCfg = CONFIG.LEVELS[this.currentLevel];
+  selectMap(level) {
+    if (this.state !== 'start' || !CONFIG.LEVELS[level]) return;
+    this.selectedLevel = level;
+    this.updateMenu();
+    soundManager.prepareMusic(`map${level}`);
+  }
 
+  showIntro() {
+    this.clearRunTimers(); this.cancelStoryVideo();
+    this.setState('intro');
+    this.ui.btnIntro?.focus();
+  }
+
+  showOpeningStory() {
+    if (!['intro', 'start'].includes(this.state)) return;
+    this.setState('story');
+    this.showStoryPanel(0);
+    this.ui.btnStoryNext.focus();
+  }
+
+  showStoryPanel(index) {
+    if (this.state !== 'story') return;
+    this.storyIndex = Math.max(0, Math.min(4, index));
+    const captions = [
+      'Một vì sao rơi xuống giữa màn đêm.',
+      'Ánh sáng nhỏ thức giấc trên bãi cỏ.',
+      'Thành phố rực sáng, những vì sao dần khuất lấp.',
+      '“Ánh sáng của mình…?”',
+      'Hành trình tìm lại bầu trời sao bắt đầu.'
+    ];
+    const panel = ASSETS.OPENING_PANELS[this.storyIndex];
+    this.ui.storyImage.width = panel.width;
+    this.ui.storyImage.height = panel.height;
+    this.ui.storyImage.src = panel.src;
+    this.ui.storyCaption.textContent = captions[this.storyIndex];
+    this.ui.storyImage.alt = `Khung ${this.storyIndex + 1}: ${captions[this.storyIndex]}`;
+    this.ui.storyCounter.textContent = `${this.storyIndex + 1} / 5`;
+    this.ui.btnStoryBack.disabled = this.storyIndex === 0;
+    this.ui.btnStoryNext.textContent = this.storyIndex === 4 ? 'VÀO CHỌN MAP' : 'TIẾP THEO';
+  }
+
+  completeOpening() {
+    if (!['intro', 'story'].includes(this.state)) return;
+    this.storage.markIntroSeen();
+    this.showMainMenu();
+  }
+
+  showMainMenu() {
+    this.clearRunTimers(); this.cancelStoryVideo(); this.runId++;
+    this.ui.endModal.classList.add('hidden');
+    this.ui.memoryModal.classList.add('hidden');
+    this.ui.pauseOverlay?.classList.add('hidden');
+    this.ui.helpContent?.classList.add('hidden');
+    this.ui.btnSupport?.setAttribute('aria-expanded', 'false');
+    this.memoryRequestId = (this.memoryRequestId || 0) + 1;
+    this.pendingNextLevel = null;
+    this.selectedLevel = this.storage.getContinueLevel();
+    this.setState('start'); this.updateMenu();
+    this.ui.btnStartGame.focus();
+  }
+
+  applyAudioSettings() {
+    soundManager.setVolume(this.settings.volume);
+    soundManager.setMuted(this.settings.muted);
+    if (this.ui.video) {
+      this.ui.video.muted = this.settings.muted;
+      this.ui.video.volume = this.settings.volume;
+    }
+    if (this.ui.btnMute) {
+      this.ui.btnMute.textContent = this.settings.muted ? '🔇 BẬT ÂM THANH' : '🔊 TẮT ÂM THANH';
+      this.ui.btnMute.setAttribute('aria-pressed', String(this.settings.muted));
+    }
+    const percent = Math.round(this.settings.volume * 100);
+    if (this.ui.volume) this.ui.volume.value = String(percent);
+    if (this.ui.volumeValue) this.ui.volumeValue.textContent = `${percent}%`;
+  }
+
+  openSettings() {
+    if (['settings', 'video', 'gameover', 'quit'].includes(this.state)) return;
+    this.settingsReturnState = this.state;
+    const inRun = ['playing', 'paused'].includes(this.state);
+    const onHome = this.state === 'start';
+    this.ui.btnRestartSettings?.classList[inRun ? 'remove' : 'add']('hidden');
+    this.ui.btnSupport?.classList[inRun || onHome ? 'add' : 'remove']('hidden');
+    this.ui.btnExit?.classList[onHome ? 'add' : 'remove']('hidden');
+    this.ui.helpContent?.classList.add('hidden');
+    this.ui.btnSupport?.setAttribute('aria-expanded', 'false');
+    this.setState('settings');
+    this.ui.settingsModal.classList.remove('hidden');
+    this.ui.btnSettings.setAttribute('aria-expanded', 'true');
+    this.ui.btnMute.focus();
+  }
+
+  closeSettings() {
+    if (this.state !== 'settings') return;
+    const state = this.settingsReturnState === 'playing' && document.hidden ? 'paused' : this.settingsReturnState;
+    this.setState(state);
+    this.lastTime = null;
+    if (state === 'paused') this.ui.pauseOverlay?.classList.remove('hidden');
+    this.ui.btnSettings.focus();
+  }
+
+  startJourney(level) {
+    if (this.state !== 'start' || !this.storage.isLevelUnlocked(level)) return;
+    this.runResults = {};
+    this.ui.startScreen.classList.add('hidden');
+    const begin = () => {
+      this.storage.markIntroSeen();
+      this.startLevel(level);
+    };
+    if (level === 1 && !this.storage.data.introSeen) this.playStoryVideo('intro', begin);
+    else begin();
+  }
+
+  startLevel(level, { debug = false } = {}) {
+    if (!Number.isInteger(level) || !CONFIG.LEVELS[level] ||
+        (!this.storage.isLevelUnlocked(level) && !(CONFIG.DEBUG && debug))) return false;
+    this.clearRunTimers();
+    this.cancelStoryVideo();
+    this.runId++;
+    this.currentLevel = level;
+    this.pendingNextLevel = null;
+    this.memoryRequestId = (this.memoryRequestId || 0) + 1;
+    for (const modal of [this.ui.startScreen, this.ui.endModal, this.ui.memoryModal, this.ui.pauseOverlay, this.ui.loseModal, this.ui.quitModal]) {
+      modal?.classList.add('hidden');
+    }
+    this.container.classList.remove('shake-screen');
+    this.ui.edgeOverlay?.classList.remove('show');
     this.landedBlocks = [];
     this.camera.reset();
     this.lives = CONFIG.MAX_LIVES;
     this.score = 0;
     this.floor = 0;
     this.cumulativeInstability = 0;
-    this.isGameOver = false;
-    this.isPaused = false;
-
-    // Khối móng nền
-    const baseBlock = new Block(
-      (CONFIG.CANVAS_WIDTH - 150) / 2,
-      CONFIG.CANVAS_HEIGHT - 60,
-      150,
-      45,
-      '#475569',
-      true
-    );
-    this.landedBlocks.push(baseBlock);
-
-    this.stars.setupLevel(lvlCfg, baseBlock.y);
-    this.hazards.setupLevel(this.currentLevel, baseBlock.y);
-
+    this.lastTime = null;
+    this.setState('playing');
+    const src = ASSETS.BLOCKS[`map${level}`];
+    const baseHeight = Block.heightForAsset(150, src, 45);
+    const foundationBottom = CONFIG.LEVELS[level].foundationBottom ?? CONFIG.CANVAS_HEIGHT - 16;
+    const base = new Block((CONFIG.CANVAS_WIDTH - 150) / 2, foundationBottom - baseHeight,
+      150, baseHeight, '#475569', true, src);
+    this.landedBlocks.push(base);
+    this.character.reset(base);
+    this.stars.setupLevel(CONFIG.LEVELS[level], base.y);
+    this.hazards.setupLevel(level, base.y);
     this.spawnNextBlock();
     this.updateHUD();
-    this.showFeedback(`BẮT ĐẦU: ${lvlCfg.name.toUpperCase()}`);
+    this.showFeedback(`BẮT ĐẦU: ${CONFIG.LEVELS[level].name.toUpperCase()}`);
+    return true;
   }
 
   spawnNextBlock() {
-    const lvlCfg = CONFIG.LEVELS[this.currentLevel];
-    const variations = lvlCfg.blockVariations;
-    const variant = variations[Math.floor(Math.random() * variations.length)];
-
-    const topBlock = this.landedBlocks[this.landedBlocks.length - 1];
-    
-    // ĐIỂM NEO DÂY:
-    // pivotX: Chính giữa trục ngang màn hình (225px)
-    const pivotX = CONFIG.CANVAS_WIDTH / 2;
-
-    // pivotY: Neo đúng vào mép trên cùng của khung nhìn Camera hiện tại
-    const targetOffset = CONFIG.CANVAS_HEIGHT * 0.70;
-    const pivotY = (topBlock ? topBlock.y : CONFIG.CANVAS_HEIGHT) - targetOffset;
-
-    this.currentBlock = new Block(
-      pivotX,
-      pivotY,
-      variant.width,
-      variant.height,
-      variant.color,
-      false
-    );
-
+    const variants = CONFIG.LEVELS[this.currentLevel].blockVariations;
+    const variant = variants[Math.floor(Math.random() * variants.length)];
+    const top = this.landedBlocks[this.landedBlocks.length - 1];
+    const src = ASSETS.BLOCKS[`map${this.currentLevel}`];
+    this.currentBlock = new Block(CONFIG.CANVAS_WIDTH / 2, this.camera.y + CONFIG.ROPE_PIVOT_SCREEN_Y,
+      variant.width, Block.heightForAsset(variant.width, src, variant.height), variant.color, false, src);
+    this.currentBlock.setSuspension(top.y, this.camera.y);
     this.currentBlock.setInstability(this.cumulativeInstability);
+    this.stars.spawnForFloor(this.floor + 1, top.y);
   }
-  // 2. Thêm hàm tính Rank theo tỷ lệ điểm tối đa trong class Game:
+
   evaluateRank(score, maxScore) {
-    const ratio = score / maxScore;
-    if (ratio >= CONFIG.RANK_THRESHOLDS.S) return 'S';
-    if (ratio >= CONFIG.RANK_THRESHOLDS.A) return 'A';
-    if (ratio >= CONFIG.RANK_THRESHOLDS.B) return 'B';
+    const ratio = maxScore > 0 ? score / maxScore : 0;
+    for (const rank of ['S', 'A', 'B']) if (ratio >= CONFIG.RANK_THRESHOLDS[rank]) return rank;
     return 'C';
   }
 
   dropBlock() {
-    if (this.currentBlock && this.currentBlock.state === BlockState.SWINGING) {
+    if (this.state === 'playing' && this.currentBlock?.state === BlockState.SWINGING) {
       this.currentBlock.drop();
+      this.character.prepareJump();
       soundManager.play('drop');
     }
   }
 
   loop(timestamp) {
-    if (!this.lastTime) this.lastTime = timestamp;
-    const dt = Math.min((timestamp - this.lastTime) / 1000, 0.1);
+    const dt = this.lastTime == null ? 0 : Math.max(0, Math.min((timestamp - this.lastTime) / 1000, 0.1));
     this.lastTime = timestamp;
-
     this.update(dt);
     this.render();
-    requestAnimationFrame(this.loop.bind(this));
+    requestAnimationFrame(this.frame);
   }
 
   update(dt) {
-    if (this.isPaused || this.isGameOver) return;
-    const topBlock = this.landedBlocks[this.landedBlocks.length - 1];
-    if (!topBlock) return;
-
-    this.hazards.update(dt, this.currentLevel, this.currentBlock, topBlock.y);
-    this.stars.update(dt);
-
-    if (this.currentBlock) {
-      this.currentBlock.update(dt);
-
-      // --- KIỂM TRA VA CHẠM VIỀN KHI ĐANG RƠI ---
-      if (this.currentBlock.isFalling()) {
-        // Nếu chạm sát hoặc vượt mép trái (x <= 0) hoặc mép phải (x + width >= CANVAS_WIDTH)
-        if (this.currentBlock.x <= 0 || (this.currentBlock.x + this.currentBlock.width) >= CONFIG.CANVAS_WIDTH) {
-          this.handleMiss('CHẠM VIỀN! (-1 TIM)', true);
-          return; // Ngắt cập nhật lượt rơi này và sinh khối mới
-        }
-
-        // Nhặt sao nếu chạm
-        if (this.stars.checkCollision(this.currentBlock)) {
-          if (typeof soundManager !== 'undefined') soundManager.play('star');
-          this.showFeedback('+1 SAO KÝ ỨC! ⭐');
-          this.updateHUD();
-        }
-      }
-
-      // --- XỬ LÝ TIẾP ĐẤT & MISS DO TRƯỢT ĐẾ ---
-      if (this.currentBlock && this.currentBlock.state === BlockState.FALLING) {
-        const result = this.currentBlock.checkLanding(topBlock);
-
-        if (result) {
-          if (result.success) {
-            if (typeof soundManager !== 'undefined') soundManager.play('land');
-            this.showFeedback(`${result.feedback} (${Math.round(result.ratio * 100)}%)`);
-            this.landedBlocks.push(this.currentBlock);
-            this.floor++;
-            this.score += result.score;
-            this.cumulativeInstability += Math.max(0, 0.95 - result.ratio) * 0.4;
-
-            const targetBlocks = CONFIG.LEVELS[this.currentLevel].targetBlocks;
-            if (this.floor >= targetBlocks) {
-              this.handleLevelCompletion();
-            } else {
-              this.spawnNextBlock();
-            }
-            this.updateHUD();
-          } else {
-            // Miss do diện tích overlap < 25% hoặc trượt đế
-            this.handleMiss('TRƯỢT ĐẾ! (-1 TIM)', false);
-          }
-        }
-      }
+    if (this.state !== 'playing') {
+      // Finish the last celebratory hop beneath the result; settings/pause freeze it.
+      if (['result', 'victory'].includes(this.state)) this.character.update(dt);
+      return;
     }
-
-    this.camera.update(topBlock.y);
+    this.character.update(dt);
+    const top = this.landedBlocks[this.landedBlocks.length - 1];
+    const block = this.currentBlock;
+    if (!top || !block) return;
+    const previous = { x: block.x, y: block.y };
+    this.hazards.update(dt, this.currentLevel, block, top.y);
+    this.stars.update(dt);
+    if (block.state === BlockState.SWINGING) block.pivotY = this.camera.y + CONFIG.ROPE_PIVOT_SCREEN_Y;
+    block.update(dt);
+    if (block.isFalling()) {
+      // Stop the swept path at the landing plane: never collect through the tower.
+      block.clipToLanding(top, previous);
+      if (block.x <= 0 || block.x + block.width >= CONFIG.CANVAS_WIDTH) {
+        this.handleMiss('CHẠM VIỀN! (-1 TIM)', true);
+        return;
+      }
+      const collected = this.stars.checkCollision(block, previous);
+      if (collected) {
+        soundManager.play('star');
+        this.showFeedback(`+${collected} SAO KÝ ỨC! ⭐`);
+        this.updateHUD();
+      }
+      const landing = block.checkLanding(top);
+      if (landing?.success) {
+        soundManager.play('land');
+        this.showFeedback(`${landing.feedback} (${Math.round(landing.ratio * 100)}%)`);
+        this.landedBlocks.push(block);
+        this.character.jumpTo(block);
+        this.floor++;
+        this.score += landing.score;
+        this.cumulativeInstability += Math.max(0, 0.95 - landing.ratio) * 0.4;
+        if (this.floor >= CONFIG.LEVELS[this.currentLevel].targetBlocks) this.handleLevelCompletion();
+        else this.spawnNextBlock();
+        this.updateHUD();
+      } else if (landing) this.handleMiss('TRƯỢT ĐẾ! (-1 TIM)');
+    }
+    this.camera.update(this.landedBlocks[this.landedBlocks.length - 1].y, dt);
+    if (this.currentBlock?.state === BlockState.SWINGING) {
+      this.currentBlock.pivotY = this.camera.y + CONFIG.ROPE_PIVOT_SCREEN_Y;
+      this.currentBlock.calculateArcPosition();
+    }
   }
 
-// --- js/game.js ---
   handleLevelCompletion() {
-    this.isPaused = true;
-    const lvlCfg = CONFIG.LEVELS[this.currentLevel];
-    const maxPossibleScore = lvlCfg.targetBlocks * 10;
-    const rank = this.evaluateRank(this.score, maxPossibleScore);
-    const starsGot = this.stars.collectedCount;
+    this.setState('result');
+    const maxScore = CONFIG.LEVELS[this.currentLevel].targetBlocks * 10;
+    const rank = this.evaluateRank(this.score, maxScore);
+    const stars = this.stars.collectedCount;
+    this.runResults[this.currentLevel] = { score: this.score, rank, stars };
+    const saved = this.storage.recordMapResult(this.currentLevel, this.score, rank, stars);
+    this.ui.endTitle.textContent = rank === 'S' && stars === 3
+      ? `HOÀN THÀNH XUẤT SẮC MAP ${this.currentLevel}!` : `KẾT THÚC MAP ${this.currentLevel}`;
+    this.ui.endStars.innerHTML = `<div class="end-star-icons">${'⭐'.repeat(stars)}${'☆'.repeat(3 - stars)}</div>
+      <div>XẾP HẠNG: <span class="rank-badge rank-${rank.toLowerCase()}">${rank}</span></div>`;
+    this.ui.endScore.textContent = `Điểm kỹ năng: ${this.score}/${maxScore} (${Math.round(this.score / maxScore * 100)}%)`;
+    const message = stars === 3
+      ? (rank === 'S' ? 'Đã đạt hạng S và thu đủ 3/3 Sao Ký Ức!' : 'Đủ 3/3 sao để tiếp tục. Chơi lại để hoàn thành bản đồ với hạng S.')
+      : `Bạn có ${stars}/3 sao. Cần đủ 3 sao để tiếp tục; hạng S được ghi nhận riêng.`;
+    this.ui.endHint.textContent = saved ? message : `${message} Trình duyệt chưa lưu được tiến trình; bạn vẫn có thể chơi tiếp trong phiên này.`;
+    this.ui.btnNext.disabled = stars !== 3;
+    this.ui.btnNext.classList[stars === 3 ? 'remove' : 'add']('disabled');
+    this.ui.btnNext.textContent = stars !== 3 ? 'CẦN THU ĐỦ 3 SAO 🔒'
+      : this.currentLevel < 3 ? `SANG MAP ${this.currentLevel + 1} ❯` : 'XEM KẾT THÚC';
+    this.ui.btnReplay.textContent = rank === 'S' ? 'CHƠI LẠI MÀN NÀY' : 'CHƠI LẠI ĐỂ LẤY HẠNG S';
+    this.ui.endModal.classList.remove('hidden');
+    this.updateMenu();
+  }
 
-    // Truyền số sao vào Storage để quyết định việc mở map
-    if (this.storage) {
-      this.storage.recordMapResult(this.currentLevel, this.score, rank, starsGot);
+  advanceLevel() {
+    if (this.state === 'victory') {
+      this.runResults = {};
+      this.showMainMenu();
+      return;
     }
-
-    // Hiển thị số sao & Rank
-    if (this.ui.endStars) {
-      this.ui.endStars.innerHTML = `
-        <div style="font-size: 32px; letter-spacing: 4px; margin-bottom: 8px;">
-          ${'⭐'.repeat(starsGot)}${'☆'.repeat(3 - starsGot)}
-        </div>
-        <div>HẠNG: <span class="rank-badge rank-${rank.toLowerCase()}">${rank}</span></div>
-      `;
-    }
-
-    if (this.ui.endScore) {
-      this.ui.endScore.textContent = `Điểm kỹ năng: ${this.score}/${maxPossibleScore} (${Math.round((this.score / maxPossibleScore) * 100)}%)`;
-    }
-
-    // ==========================================================
-    // SIẾT CHẶT ĐIỀU KIỆN MỞ MAP MỚI: BẮT BUỘC 3/3 SAO KÝ ỨC
-    // ==========================================================
-    if (starsGot === 3) {
-      // --- TRƯỜNG HỢP 1: THU ĐỦ 3/3 SAO -> MỞ KHÓA MAP MỚI ---
-      if (this.ui.endTitle) {
-        this.ui.endTitle.textContent = `HOÀN HẢO MAP ${this.currentLevel}!`;
-      }
-      if (this.ui.endHint) {
-        this.ui.endHint.innerHTML = `<span style="color: #38bdf8; font-weight: bold;">✨ ĐÃ THU ĐỦ 3/3 SAO KÝ ỨC! ĐÃ MỞ KHÓA MAP ${this.currentLevel + 1}!</span>`;
-      }
-
-      if (this.ui.btnNext) {
-        this.ui.btnNext.disabled = false;
-        this.ui.btnNext.classList.remove('disabled');
-        if (this.currentLevel < 3) {
-          this.ui.btnNext.textContent = `SANG MAP ${this.currentLevel + 1} ❯`;
-          this.ui.btnNext.style.display = 'block';
-        } else {
-          this.ui.btnNext.textContent = `XEM ĐOẠN KẾT (OUTRO)`;
-        }
-      }
-
-      if (this.ui.btnReplay) {
-        this.ui.btnReplay.textContent = (rank === 'S') ? 'CHƠI LẠI MÀN NÀY' : 'CHƠI LẠI ĐỂ LẤY HẠNG S';
-      }
-
+    if (this.state !== 'result' || this.stars.collectedCount !== 3) return;
+    const next = this.currentLevel + 1;
+    if (this.currentLevel < 3) {
+      if (!this.storage.isLevelUnlocked(next)) return;
+      this.showMemory(next);
     } else {
-      // --- TRƯỜNG HỢP 2: THIẾU SAO (< 3 SAO) -> KHÓA NÚT SANG MÀN ---
-      if (this.ui.endTitle) {
-        this.ui.endTitle.textContent = `KẾT THÚC MAP ${this.currentLevel}`;
-      }
-      if (this.ui.endHint) {
-        this.ui.endHint.innerHTML = `
-          <div style="background: rgba(239, 68, 68, 0.15); border: 1px solid #ef4444; border-radius: 8px; padding: 10px; margin: 10px 0;">
-            <p style="color: #f87171; font-weight: bold; margin-bottom: 4px;">🔒 CHƯA ĐỦ ĐIỀU KIỆN MỞ MAP TIẾP THEO!</p>
-            <p style="color: #cbd5e1; font-size: 12px; margin: 0;">Bạn mới thu thập được <b>${starsGot}/3</b> Sao Ký Ức. Bắt buộc phải đạt <b>3/3 Sao</b> để mở Map ${this.currentLevel + 1}.</p>
-          </div>
-        `;
-      }
-
-      // Vô hiệu hóa nút Sang Map
-      if (this.ui.btnNext) {
-        this.ui.btnNext.disabled = true;
-        this.ui.btnNext.classList.add('disabled');
-        this.ui.btnNext.textContent = `MAP ${this.currentLevel + 1} ĐANG KHÓA (CẦN 3/3 ⭐) 🔒`;
-      }
-
-      if (this.ui.btnReplay) {
-        this.ui.btnReplay.textContent = 'CHƠI LẠI ĐỂ TÌM ĐỦ 3 SAO 🔄';
-      }
+      this.ui.endModal.classList.add('hidden');
+      this.playStoryVideo('outro', () => this.showVictoryScreen());
     }
+  }
 
-    if (this.ui.endModal) {
-      this.ui.endModal.classList.remove('hidden');
-    }
+  showMemory(next) {
+    this.pendingNextLevel = next;
+    this.setState('memory');
+    this.ui.endModal.classList.add('hidden');
+    const memory = this.memoryTexts[this.currentLevel];
+    this.ui.memoryTitle.textContent = memory.title;
+    this.ui.memoryDesc.textContent = memory.desc;
+    this.ui.memoryImg.classList.add('hidden');
+    this.ui.memoryFallback.classList.remove('hidden');
+    const request = this.memoryRequestId;
+    this.ui.memoryImg.onload = () => {
+      if (this.state !== 'memory' || request !== this.memoryRequestId) return;
+      this.ui.memoryImg.classList.remove('hidden');
+      this.ui.memoryFallback.classList.add('hidden');
+    };
+    this.ui.memoryImg.onerror = () => {
+      if (request !== this.memoryRequestId) return;
+      this.ui.memoryImg.classList.add('hidden');
+      this.ui.memoryFallback.classList.remove('hidden');
+    };
+    const image = ASSETS.STORY_IMAGES[this.currentLevel === 1 ? 'page4' : 'page5'];
+    this.ui.memoryImg.alt = this.currentLevel === 1
+      ? 'Gia đình quây quần bên hiên nhà dưới ánh đèn vàng và bầu trời sao, ngôi sao nhỏ đứng ngắm từ bãi cỏ.'
+      : 'Ngôi sao nhỏ nhìn thuyền ngư dân thắp đèn vàng trên biển đêm, phía trên là bầu trời sao.';
+    if (image) this.ui.memoryImg.src = image;
+    else this.ui.memoryImg.removeAttribute('src');
+    this.ui.memoryModal.classList.remove('hidden');
   }
 
   showVictoryScreen() {
-    if (this.ui.endTitle) this.ui.endTitle.textContent = 'HOÀN THÀNH TẤT CẢ MAP!';
-    if (this.ui.endStars) this.ui.endStars.textContent = '⭐⭐⭐';
-    if (this.ui.endScore) this.ui.endScore.textContent = `Tổng điểm: ${this.score}`;
-    if (this.ui.endHint) this.ui.endHint.textContent = 'Chúc mừng bạn đã khôi phục lại bầu trời đêm!';
-    if (this.ui.btnNext) {
-      this.ui.btnNext.textContent = 'CHƠI LẠI TỪ ĐẦU';
-      this.ui.btnNext.onclick = () => { location.reload(); };
+    this.setState('victory');
+    const allS = Object.keys(CONFIG.LEVELS).every(level => this.storage.isMapCompleted(Number(level)));
+    this.ui.endTitle.textContent = allS ? 'HOÀN THÀNH HẠNG S TẤT CẢ MAP!' : 'ĐÃ ĐI HẾT HÀNH TRÌNH!';
+    this.ui.endStars.textContent = '⭐⭐⭐';
+    const total = Object.values(this.runResults).reduce((sum, result) => sum + result.score, 0);
+    this.ui.endScore.textContent = `Tổng điểm lượt chơi: ${total}`;
+    this.ui.endHint.textContent = allS ? 'Bạn đã khôi phục bầu trời đêm và đạt hạng S ở cả 3 map!'
+      : 'Bạn đã khôi phục bầu trời đêm! Chọn lại các map để đạt hạng S và hoàn thành toàn diện.';
+    this.ui.btnNext.textContent = 'VỀ CHỌN MAP';
+    this.ui.btnNext.disabled = false;
+    this.ui.btnNext.classList.remove('disabled');
+    this.ui.endModal.classList.remove('hidden');
+  }
+
+  togglePause() {
+    if (this.state === 'playing') {
+      this.setState('paused');
+      this.ui.pauseOverlay?.classList.remove('hidden');
+    } else if (this.state === 'paused' && !document.hidden) {
+      this.setState('playing');
+      this.lastTime = null;
+      this.ui.pauseOverlay?.classList.add('hidden');
     }
-    if (this.ui.endModal) {
-      this.ui.endModal.classList.remove('hidden');
+  }
+
+  // Optional video support also preserves the Hanari05 intro/outro flow.
+  playStoryVideo(type, onComplete) {
+    this.cancelStoryVideo();
+    const src = ASSETS.VIDEOS?.[type];
+    if (!src || !this.ui.video || !this.ui.videoOverlay) {
+      onComplete();
+      return;
     }
+    const token = this.videoToken;
+    this.videoCallback = onComplete;
+    this.setState('video');
+    this.ui.videoOverlay.classList.remove('hidden');
+    this.videoEndHandler = () => this.finishVideo(token);
+    this.ui.video.addEventListener('ended', this.videoEndHandler);
+    this.ui.video.addEventListener('error', this.videoEndHandler);
+    this.videoAbort = new AbortController();
+    this.videoTimeout = setTimeout(() => this.finishVideo(token), 8000);
+    fetch(src, { method: 'HEAD', signal: this.videoAbort.signal }).then(response => {
+      if (token !== this.videoToken || !this.videoCallback) return;
+      if (!response.ok) return this.finishVideo(token);
+      this.ui.video.src = src;
+      return this.ui.video.play().then(() => {
+        if (token === this.videoToken) clearTimeout(this.videoTimeout);
+      });
+    }).catch(() => this.finishVideo(token));
+  }
+
+  finishVideo(token) {
+    if (token !== this.videoToken || !this.videoCallback) return;
+    const callback = this.videoCallback;
+    this.cancelStoryVideo();
+    callback();
+  }
+
+  cancelStoryVideo() {
+    this.videoToken++;
+    this.videoCallback = null;
+    clearTimeout(this.videoTimeout);
+    this.videoAbort?.abort();
+    if (this.ui?.video) {
+      if (this.videoEndHandler) {
+        this.ui.video.removeEventListener('ended', this.videoEndHandler);
+        this.ui.video.removeEventListener('error', this.videoEndHandler);
+      }
+      this.ui.video.pause();
+      this.ui.video.removeAttribute('src');
+    }
+    this.ui?.videoOverlay?.classList.add('hidden');
+  }
+
+  clearRunTimers() {
+    for (const timer of [this.restartTimer, this.feedbackTimer, this.shakeTimer, this.edgeTimer]) clearTimeout(timer);
   }
 
   showFeedback(text) {
     this.ui.feedback.textContent = text;
     this.ui.feedback.classList.add('show');
     clearTimeout(this.feedbackTimer);
-    this.feedbackTimer = setTimeout(() => {
-      this.ui.feedback.classList.remove('show');
-    }, 650);
+    this.feedbackTimer = setTimeout(() => this.ui.feedback.classList.remove('show'), 650);
   }
 
   updateHUD() {
-    const lvlCfg = CONFIG.LEVELS[this.currentLevel];
     this.ui.floor.textContent = this.floor;
-    this.ui.target.textContent = lvlCfg.targetBlocks;
+    this.ui.target.textContent = CONFIG.LEVELS[this.currentLevel].targetBlocks;
     this.ui.score.textContent = this.score;
     this.ui.hearts.textContent = '❤️'.repeat(Math.max(0, this.lives));
     this.ui.stars.textContent = `${this.stars.collectedCount}/3`;
-    this.ui.levelTitle.textContent = `MAP ${this.currentLevel}: ${lvlCfg.name.toUpperCase()}`;
+    this.ui.levelTitle.textContent = `MAP ${this.currentLevel}: ${CONFIG.LEVELS[this.currentLevel].name.toUpperCase()}`;
   }
 
   render() {
     this.bg.render(this.ctx, this.camera, this.currentLevel, this.floor);
     this.hazards.render(this.ctx, this.camera, this.currentLevel);
     this.stars.render(this.ctx, this.camera);
-    for (const b of this.landedBlocks) b.render(this.ctx, this.camera);
-    if (this.currentBlock) this.currentBlock.render(this.ctx, this.camera);
+    for (const block of this.landedBlocks) block.render(this.ctx, this.camera);
+    this.currentBlock?.render(this.ctx, this.camera);
+    this.character.render(this.ctx, this.camera);
   }
 
-  // Hiệu ứng Rung màn hình khi Miss
-  triggerScreenShake() {
-    if (this.container) {
-      this.container.classList.remove('shake-screen');
-      void this.container.offsetWidth; // Ép reflow để restart animation
-      this.container.classList.add('shake-screen');
-      setTimeout(() => {
-        if (this.container) this.container.classList.remove('shake-screen');
-      }, 360);
-    }
-  }
-
-  // Hiệu ứng Viền đỏ bao quanh màn hình
-  triggerEdgeBorderFlash() {
-    if (this.ui.edgeOverlay) {
+  handleMiss(reason, isWallHit = false) {
+    if (this.state !== 'playing') return;
+    soundManager.play('miss');
+    clearTimeout(this.shakeTimer);
+    this.container.classList.remove('shake-screen');
+    void this.container.offsetWidth;
+    this.container.classList.add('shake-screen');
+    this.shakeTimer = setTimeout(() => this.container.classList.remove('shake-screen'), 360);
+    if (isWallHit) {
       this.ui.edgeOverlay.classList.add('show');
       clearTimeout(this.edgeTimer);
-      this.edgeTimer = setTimeout(() => {
-        if (this.ui.edgeOverlay) this.ui.edgeOverlay.classList.remove('show');
-      }, 450);
+      this.edgeTimer = setTimeout(() => this.ui.edgeOverlay.classList.remove('show'), 450);
     }
-  }
-
-  // Hàm xử lý chung khi bị MISS hoặc CHẠM VIỀN
-  handleMiss(reason, isWallHit = false) {
-    if (typeof soundManager !== 'undefined') soundManager.play('miss');
-    
-    // Kích hoạt rung màn hình cho mọi trường hợp miss
-    this.triggerScreenShake();
-
-    // Nếu chạm viền thì hiển thị thêm viền đỏ bao quanh
-    if (isWallHit) {
-      this.triggerEdgeBorderFlash();
-    }
-
     this.lives--;
     this.showFeedback(reason);
     this.updateHUD();
-
-    if (this.lives <= 0) {
-      this.isGameOver = true;
+    if (this.lives > 0) this.spawnNextBlock();
+    else {
+      this.setState('gameover');
       this.showFeedback('THẤT BẠI - HẾT MẠNG!');
-      setTimeout(() => this.startLevel(this.currentLevel), 1500);
-    } else {
-      this.spawnNextBlock();
+      if (this.ui.loseScore) this.ui.loseScore.textContent = `Map ${this.currentLevel} · ${this.floor} tầng · ${this.score} điểm · ${this.stars.collectedCount}/3 sao`;
+      this.ui.btnLoseReplay?.focus();
     }
   }
 }

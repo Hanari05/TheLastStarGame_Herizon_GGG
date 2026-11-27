@@ -1,85 +1,26 @@
 <!DOCTYPE html>
 <html lang="vi">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>THE LAST STAR</title>
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⭐</text></svg>">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600;700;800;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css">
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"><meta name="theme-color" content="#171042"><title>The Last Star</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⭐</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600;700;800;900&display=swap" rel="stylesheet"><link rel="stylesheet" href="css/style.css">
+<link rel="preload" as="image" href="assets/images/ui/logo.png"><link rel="preload" as="image" href="assets/images/ui/button-blue.svg"><link rel="preload" as="image" href="assets/images/ui/settings.svg"><link rel="preload" as="image" href="assets/images/ui/panel-paper.svg"><link rel="preload" as="image" href="assets/images/ui/ribbon.svg"><link rel="preload" as="image" href="assets/images/ui/star-character.png">
 </head>
 <body>
-  <div id="game-container">
-    <canvas id="gameCanvas" width="450" height="800"></canvas>
-
-    <div id="edge-warning-overlay"></div>
-    
-    <!-- HUD Layer -->
-    <div id="hud">
-      <div class="hud-top-row">
-        <div class="hud-item"><span id="heart-counter">❤️❤️❤️</span></div>
-        <div class="hud-item star-pill">KÝ ỨC: <span id="star-counter">0/3</span> ⭐</div>
-        <div class="hud-item">ĐIỂM: <span id="score-counter">0</span></div>
-      </div>
-      <div class="hud-bottom-row">
-        <span id="level-title">MAP 1: NGOẠI Ô</span>
-        <span>TẦNG: <span id="floor-counter">0</span>/<span id="target-counter">15</span></span>
-      </div>
-    </div>
-
-
-    <!-- Phản hồi chất lượng thả khối -->
-    <div id="combo-feedback"></div>
-
-    <!-- 1. MÀN HÌNH CHẠM ĐỂ BẮT ĐẦU (Giải quyết Autoplay Policy của trình duyệt) -->
-    <div id="start-screen" class="modal-overlay">
-      <div class="start-box">
-        <div class="start-star-art">⭐</div>
-        <h1 class="game-logo">THE LAST STAR</h1>
-        <p class="game-tagline">Ánh sáng phục vụ con người nhưng không che khuất những vì sao</p>
-        <button id="btn-start-game" class="btn-pulse">BẮT ĐẦU HÀNH TRÌNH</button>
-      </div>
-    </div>
-
-    <!-- 2. KHUNG PHÁT VIDEO DỌC 9:16 (Intro & Outro) -->
-    <div id="video-overlay" class="modal-overlay hidden">
-      <div class="video-wrapper">
-        <video id="story-video" playsinline preload="auto"></video>
-        <button id="btn-skip-video" class="btn-skip">BỎ QUA ⏭️</button>
-      </div>
-    </div>
-
-    <!-- 3. POPUP KÝ ỨC GIỮA CÁC MAP (Mở khi đủ 3/3 sao Map 1 & Map 2) -->
-    <div id="memory-modal" class="modal-overlay hidden">
-      <div class="memory-card">
-        <div class="memory-image-holder">
-          <img id="memory-img" class="hidden" alt="Ký ức">
-          <div id="memory-fallback" class="memory-fallback-icon">🌌</div>
-        </div>
-        <h3 id="memory-title">KÝ ỨC VỀ BẦU TRỜI</h3>
-        <p id="memory-desc">Mô tả ký ức...</p>
-        <button id="btn-close-memory" class="btn-action primary">TIẾP TỤC HÀNH TRÌNH</button>
-      </div>
-    </div>
-
-    <!-- 4. MÀN HÌNH TỔNG KẾT HẾT MAP -->
-    <div id="level-end-modal" class="modal-overlay hidden">
-      <div class="end-summary-box">
-        <h2 id="end-title">HOÀN THÀNH BẢN ĐỒ!</h2>
-        <div class="end-stars" id="end-stars-display">⭐⭐⭐</div>
-        <p id="end-score-info">Điểm kỹ năng: 120</p>
-        <p id="end-memory-status" class="memory-hint">Thu đủ 3/3 sao để mở Ký Ức!</p>
-        <div class="end-actions">
-          <button id="btn-replay-map" class="btn-action">CHƠI LẠI (TÌM ĐỦ SAO)</button>
-          <button id="btn-next-map" class="btn-action primary">SANG MÀN TIẾP</button>
-        </div>
-      </div>
-    </div>
-
-  </div>
-
-  <script type="module" src="js/main.js"></script>
-</body>
-</html>
+<div id="game-container" data-state="intro">
+<canvas id="gameCanvas" width="450" height="800" aria-label="Chạm để thả khối"></canvas><div id="edge-warning-overlay"></div>
+<div id="hud" class="hidden"><div class="hud-top-row"><div class="hud-item hud-lives" aria-label="Mạng còn lại"><span id="heart-counter">❤️❤️❤️</span></div><div class="hud-item star-pill">KÝ ỨC: <span id="star-counter">0/3</span> ★</div><div class="hud-item hud-score"><span class="hud-label">ĐIỂM</span><span id="score-counter">0</span></div></div><div class="hud-bottom-row"><span id="level-title">MAP 1: NGOẠI Ô</span><span class="floor-pill">TẦNG <span id="floor-counter">0</span>/<span id="target-counter">15</span></span></div></div>
+<div id="combo-feedback" aria-live="polite"></div>
+<section id="intro-screen" class="full-screen opening-screen" aria-labelledby="intro-title"><button id="btn-skip-intro" class="text-button skip-opening">Bỏ qua</button><div class="opening-content"><p class="eyebrow">MỘT HÀNH TRÌNH TÌM LẠI ÁNH SAO</p><div class="intro-art"><img class="intro-cover" src="assets/images/story/story-panel-5.png" width="2070" height="1149" alt="Vì sao nhỏ đứng dưới bầu trời đêm"><h1 id="intro-title" class="game-logo intro-logo" aria-label="The Last Star"><img class="logo-asset" src="assets/images/ui/logo.png" width="1687" height="1331" alt="The Last Star"></h1></div><p class="opening-line">Khi thành phố sáng lên,<br>những vì sao đi đâu?</p><button id="btn-intro-continue" class="btn-pulse">BẮT ĐẦU HÀNH TRÌNH</button><span class="opening-footnote">Chạm để mở câu chuyện</span></div></section>
+<section id="story-screen" class="full-screen opening-screen hidden" aria-label="Câu chuyện mở đầu"><button id="btn-story-skip" class="text-button skip-opening">Bỏ qua truyện</button><div class="story-content"><p class="eyebrow">CÂU CHUYỆN CỦA MỘT VÌ SAO</p><div class="story-frame"><img id="story-image" src="assets/images/story/story-panel-1.png" width="2070" height="1028" alt="Khung tranh mở đầu" decoding="async"></div><p id="story-caption" class="story-caption" aria-live="polite">Một vì sao rơi xuống giữa màn đêm.</p><span id="story-counter" class="story-counter">1 / 5</span><div class="story-actions"><button id="btn-story-back" class="btn-action secondary" disabled>QUAY LẠI</button><button id="btn-story-next" class="btn-action">TIẾP THEO</button></div></div></section>
+<section id="start-screen" class="full-screen menu-screen hidden" aria-label="Menu chọn bản đồ"><div id="menu-background" class="menu-background"></div><div class="menu-vignette"></div><div class="start-box"><h1 class="game-logo" aria-label="The Last Star"><img class="logo-asset" src="assets/images/ui/logo.png" width="1687" height="1331" alt="The Last Star"></h1><p class="game-tagline">Đưa ánh sao trở về bầu trời</p><div class="map-picker"><button id="btn-prev-map" class="map-arrow" aria-label="Xem bản đồ trước">‹</button><div class="map-copy"><h2 id="menu-map-name">MAP 1 · NGOẠI Ô THÀNH PHỐ</h2><p id="menu-map-description"></p></div><button id="btn-next-map-preview" class="map-arrow" aria-label="Xem bản đồ kế tiếp">›</button></div><button id="btn-start-game" class="btn-pulse menu-play">CHƠI</button><div class="level-select" aria-label="Chọn bản đồ"><button id="btn-level-1" class="btn-small">MAP 1</button><button id="btn-level-2" class="btn-small" disabled>🔒 MAP 2</button><button id="btn-level-3" class="btn-small" disabled>🔒 MAP 3</button></div><p class="game-instructions">Chạm hoặc nhấn Space để thả khối.<br>Thu đủ 3 sao để sang map · Đạt 95% điểm để lấy hạng S.</p><button id="btn-story-replay" class="text-button">Xem lại câu chuyện</button></div></section>
+<button id="btn-settings" class="settings-toggle" aria-label="Cài đặt" aria-expanded="false" aria-controls="settings-modal">⚙</button>
+<div id="settings-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="settings-title"><div class="end-summary-box settings-card"><h2 id="settings-title" class="ribbon-title">CÀI ĐẶT</h2><p class="settings-description">Một chút yên tĩnh cho hành trình của bạn.</p><div class="settings-section"><button id="btn-mute" class="btn-action" aria-pressed="false">🔊 TẮT ÂM THANH</button><label class="volume-label" for="sound-volume">Âm lượng <output id="sound-volume-value" for="sound-volume">100%</output></label><input id="sound-volume" type="range" min="0" max="100" step="1" value="100"></div><div class="end-actions"><button id="btn-close-settings" class="btn-action">TIẾP TỤC</button><button id="btn-restart-settings" class="btn-action secondary hidden">CHƠI LẠI</button><button id="btn-support" class="btn-action secondary" aria-expanded="false" aria-controls="help-content">CÁCH CHƠI</button><div id="help-content" class="help-content hidden">Chạm màn chơi hoặc nhấn Space để thả khối. Căn khối thật thẳng để ghi điểm cao. Thu đủ 3 sao ký ức để mở map tiếp theo; hạng S cần ít nhất 95% điểm tối đa.</div><button id="btn-exit" class="btn-action secondary">VỀ MENU</button></div></div></div>
+<div id="quit-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="quit-title"><div class="end-summary-box"><h2 id="quit-title" class="ribbon-title">VỀ MENU?</h2><div class="panel-emblem" aria-hidden="true">★</div><p class="memory-hint">Lượt chơi hiện tại sẽ kết thúc.<br>Map đã mở và kỷ lục vẫn được lưu.</p><div class="end-actions"><button id="btn-cancel-quit" class="btn-action">Ở LẠI</button><button id="btn-confirm-quit" class="btn-action secondary">VỀ MENU</button></div></div></div>
+<div id="pause-overlay" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="pause-title"><div class="end-summary-box"><h2 id="pause-title" class="ribbon-title">TẠM DỪNG</h2><div class="panel-emblem" aria-hidden="true">☾</div><p class="memory-hint">Hành trình sẽ tiếp tục khi bạn sẵn sàng.</p><button id="btn-resume" class="btn-action">TIẾP TỤC</button></div></div>
+<div id="video-overlay" class="modal-overlay hidden"><div class="video-wrapper"><video id="story-video" playsinline preload="metadata"></video><button id="btn-skip-video" class="btn-skip">BỎ QUA ›</button></div></div>
+<div id="memory-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="memory-title"><div class="memory-card"><div class="memory-image-holder"><img id="memory-img" class="hidden" alt="Ký ức"><div id="memory-fallback" class="memory-fallback-icon">✦</div></div><h3 id="memory-title">KÝ ỨC VỀ BẦU TRỜI</h3><p id="memory-desc"></p><button id="btn-close-memory" class="btn-action">TIẾP TỤC HÀNH TRÌNH</button></div></div>
+<div id="level-end-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="end-title"><div class="end-summary-box"><h2 id="end-title" class="ribbon-title">HOÀN THÀNH!</h2><div class="end-stars" id="end-stars-display">⭐⭐⭐</div><p id="end-score-info">Điểm kỹ năng: 120</p><p id="end-memory-status" class="memory-hint">Thu đủ 3/3 sao để mở Ký Ức!</p><div class="end-actions"><button id="btn-next-map" class="btn-action">SANG MÀN TIẾP</button><button id="btn-replay-map" class="btn-action secondary">CHƠI LẠI</button><button id="btn-result-home" class="text-button paper-link">Về menu chọn map</button></div></div></div>
+<div id="lose-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="lose-title"><div class="end-summary-box"><h2 id="lose-title" class="ribbon-title">THỬ LẠI NHÉ!</h2><div class="panel-emblem dim-star" aria-hidden="true">☆</div><p class="lose-message">Ánh sao vẫn đang chờ bạn.</p><p id="lose-score" class="memory-hint"></p><div class="end-actions"><button id="btn-lose-replay" class="btn-action">CHƠI LẠI</button><button id="btn-lose-home" class="btn-action secondary">VỀ MENU</button></div></div></div>
+</div><script type="module" src="js/main.js"></script>
+</body></html>

@@ -4,17 +4,18 @@ export class Camera {
   constructor() {
     this.y = 0;
     this.targetY = 0;
-    this.lerpSpeed = 0.08; // Hệ số mượt (0.05 - 0.1)
+    this.smoothing = -Math.log(0.92) * 60; // Matches the original feel at 60 FPS.
   }
 
-  update(topBlockY) {
+  update(topBlockY, dt = 1 / 60) {
     const targetOffset = CONFIG.CANVAS_HEIGHT * 0.70;
     if (topBlockY < targetOffset) {
       this.targetY = topBlockY - targetOffset;
     } else {
       this.targetY = 0;
     }
-    this.y += (this.targetY - this.y) * this.lerpSpeed;
+    const alpha = 1 - Math.exp(-this.smoothing * Math.max(0, dt));
+    this.y += (this.targetY - this.y) * alpha;
   }
 
   isVisible(y, height) {

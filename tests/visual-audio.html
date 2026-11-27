@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="vi"><meta charset="utf-8"><base href="/"><title>Kiểm tra nhạc The Last Star</title>
+<link rel="stylesheet" href="/css/style.css">
+<style>body{display:block;overflow:auto;background:#101425;color:#eee;padding:20px;font:14px system-ui}nav{display:flex;flex-wrap:wrap;gap:8px}button{padding:12px;background:#226381;color:white;border:1px solid #aad;border-radius:8px}pre{white-space:pre-wrap}#game-container{width:320px;height:569px;margin:20px auto}</style>
+<h1>Kiểm tra âm thanh · không ghi tiến trình</h1>
+<nav><button data-case="menu">Menu</button><button data-case="map1">Map 1</button><button data-case="map2">Map 2</button><button data-case="map3">Map 3</button><button data-case="replay">Chơi lại</button><button data-case="settings">Cài đặt</button><button data-case="resume">Tiếp tục</button><button data-case="drop">Thả khối</button><button data-case="win">Thắng</button><button data-case="lose">Thua</button><button data-case="mute">Bật/tắt âm</button><button data-case="loop">Kiểm tra loop 4 bài</button></nav>
+<button id="measure-transitions">Đo chuyển menu và 3 map</button>
+<pre id="audio-status">Đang tải giao diện…</pre><pre id="transition-result"></pre><pre id="loop-result"></pre>
+<script type="module">
+import {Game} from '/js/game.js';
+import {soundManager as sound, ASSETS} from '/js/assets.js';
+import {CONFIG} from '/js/config.js';
+const markup=new DOMParser().parseFromString(await(await fetch('/index.html')).text(),'text/html');
+document.body.append(markup.getElementById('game-container'));
+const game=new Game(document.getElementById('gameCanvas'));
+game.storage.data=structuredClone(game.storage.data);game.storage.save=()=>true;game.settings.save=()=>true;
+game.storage.data.unlockedLevels=[1,2,3];game.hazards.update=()=>{};game.showMainMenu();
+document.getElementById('measure-transitions').addEventListener('click',async()=>{
+  const output=document.getElementById('transition-result'),results=[];
+  game.showMainMenu();game.selectMap(1);
+  for(const key of ['menu','map1'])await sound.loadMusic(key);
+  for(const level of [1,2,3]){
+    const old=sound.currentMusic, now=sound.ctx.currentTime;
+    game.startLevel(level);
+    const music=sound.currentMusic;
+    results.push({scene:`map${level}`,playing:music?.key,delayMs:music?Math.round((music.startedAt-now)*1000):null,oldStoppedWithinMs:old?Math.round((old.sourceStopAt-now)*1000):null,passed:music?.key===`map${level}`&&music.startedAt-now<.03});
+    game.floor=CONFIG.LEVELS[level].targetBlocks;game.score=game.floor*10;game.stars.collectedCount=3;game.handleLevelCompletion();
+    output.textContent='Đang chuẩn bị màn tiếp theo…';
+    await sound.loadMusic(level<3?`map${level+1}`:'menu');
+  }
+  const now=sound.ctx.currentTime;game.showMainMenu();
+  results.push({scene:'menu',playing:sound.currentMusic?.key,delayMs:Math.round((sound.currentMusic.startedAt-now)*1000),passed:sound.currentMusic?.key==='menu'&&sound.currentMusic.startedAt-now<.03});
+  output.textContent=JSON.stringify(results,null,2);
+});
+document.querySelector('nav').addEventListener('click',async event=>{
+  const kind=event.target.dataset.case;
+  if(kind==='menu')game.showMainMenu();
+  if(/^map[123]$/.test(kind))game.startLevel(Number(kind.at(-1)));
+  if(kind==='replay')game.startLevel(game.currentLevel);
+  if(kind==='settings')game.openSettings();
+  if(kind==='resume'&&game.state==='settings')game.closeSettings();
+  if(kind==='drop')game.dropBlock();
+  if(kind==='win'&&game.state==='playing'){game.floor=CONFIG.LEVELS[game.currentLevel].targetBlocks;game.score=game.floor*10;game.stars.collectedCount=3;game.handleLevelCompletion();}
+  if(kind==='lose'&&game.state==='playing'){game.lives=1;game.handleMiss('Kiểm tra');}
+  if(kind==='mute'){game.settings.muted=!game.settings.muted;game.applyAudioSettings();}
+  if(kind==='loop'){
+    const results=[];const output=document.getElementById('loop-result');
+    for(const [name,src]of Object.entries(ASSETS.MUSIC)){
+      output.textContent='Đang render OfflineAudioContext: '+name;
+      const buffer=await sound.load(src,{cache:false});
+      const offline=new OfflineAudioContext(2,32000,32000);
+      const node=offline.createBufferSource();node.buffer=buffer;node.loop=true;node.connect(offline.destination);node.start(0,buffer.duration-.3);
+      const result=await offline.startRendering(), data=result.getChannelData(0), seam=9600;
+      let energy=0;for(let i=seam-160;i<seam+160;i++)energy+=data[i]**2;
+      const step=Math.abs(data[seam]-data[seam-1]);
+      const rms=Math.sqrt(energy/320);
+      results.push({track:name,seconds:Number(buffer.duration.toFixed(3)),seamStep:Number(step.toFixed(5)),seamRms:Number(rms.toFixed(5)),passed:rms>.0005&&step<.12});
+    }
+    output.textContent=JSON.stringify(results,null,2);
+  }
+});
+setInterval(()=>{
+  const music=sound.currentMusic;
+  document.getElementById('audio-status').textContent=JSON.stringify({scene:game.state,desired:sound.desiredMusic,playing:music?.key,preparing:sound.musicLoading,readyTracks:[...sound.musicBuffers.keys()],context:sound.ctx?.state,muted:sound.isMuted,volume:sound.volume,musicLevel:sound.musicLevel,loop:music?.source.loop,duration:music?.source.buffer.duration,elapsed:music?Number((sound.ctx.currentTime-music.startedAt).toFixed(2)):0,voices:sound.voices.size},null,2);
+},300);
+</script></html>
