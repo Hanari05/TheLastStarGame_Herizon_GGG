@@ -1,12 +1,7 @@
 # TheLastStarGame_Herizon_GGG — Hanari05
 
-Tích hợp runtime và 6 ảnh nền/khối từ [Lanne-0402](https://github.com/Lanne-0402/TheLastStarGame_Herizon_GGG),
-bao gồm bản sửa `73ef252` cho sang map, nền, sao, hạng S và tiến trình. Giữ khả năng phát video của bản Hanari05.
-
-Link demo dưới đây thuộc bản Lanne đang phát hành; nhánh sửa lỗi cần được đưa vào nhánh phát hành để cập nhật demo.
-
 ## Link Demo Game
-- [The Last Star ver0.8](https://lanne-0402.github.io/TheLastStarGame_Herizon_GGG/)
+- [The Last Star ver0.8](https://hanari05.github.io/TheLastStarGame_Herizon_GGG/)
 
 ## Chạy trên máy
 
