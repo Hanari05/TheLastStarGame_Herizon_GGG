@@ -3,7 +3,7 @@
 <link rel="stylesheet" href="/css/style.css">
 <style>body{display:block;overflow:auto;background:#101425;color:#eee;padding:20px;font:14px system-ui}nav{display:flex;flex-wrap:wrap;gap:8px}button{padding:12px;background:#226381;color:white;border:1px solid #aad;border-radius:8px}pre{white-space:pre-wrap}#game-container{width:320px;height:569px;margin:20px auto}</style>
 <h1>Kiểm tra âm thanh · không ghi tiến trình</h1>
-<nav><button data-case="menu">Menu</button><button data-case="map1">Map 1</button><button data-case="map2">Map 2</button><button data-case="map3">Map 3</button><button data-case="replay">Chơi lại</button><button data-case="settings">Cài đặt</button><button data-case="resume">Tiếp tục</button><button data-case="drop">Thả khối</button><button data-case="win">Thắng</button><button data-case="lose">Thua</button><button data-case="mute">Bật/tắt âm</button><button data-case="loop">Kiểm tra loop 4 bài</button></nav>
+<nav><button data-case="menu">Menu</button><button data-case="map1">Map 1</button><button data-case="map2">Map 2</button><button data-case="map3">Map 3</button><button data-case="replay">Chơi lại</button><button data-case="settings">Cài đặt</button><button data-case="resume">Tiếp tục</button><button data-case="drop">Thả khối</button><button data-case="win">Thắng</button><button data-case="lose">Thua</button><button data-case="loop">Kiểm tra loop 4 bài</button></nav>
 <button id="measure-transitions">Đo chuyển menu và 3 map</button>
 <pre id="audio-status">Đang tải giao diện…</pre><pre id="transition-result"></pre><pre id="loop-result"></pre>
 <script type="module">
@@ -42,7 +42,6 @@ document.querySelector('nav').addEventListener('click',async event=>{
   if(kind==='drop')game.dropBlock();
   if(kind==='win'&&game.state==='playing'){game.floor=CONFIG.LEVELS[game.currentLevel].targetBlocks;game.score=game.floor*10;game.stars.collectedCount=3;game.handleLevelCompletion();}
   if(kind==='lose'&&game.state==='playing'){game.lives=1;game.handleMiss('Kiểm tra');}
-  if(kind==='mute'){game.settings.muted=!game.settings.muted;game.applyAudioSettings();}
   if(kind==='loop'){
     const results=[];const output=document.getElementById('loop-result');
     for(const [name,src]of Object.entries(ASSETS.MUSIC)){
@@ -61,6 +60,6 @@ document.querySelector('nav').addEventListener('click',async event=>{
 });
 setInterval(()=>{
   const music=sound.currentMusic;
-  document.getElementById('audio-status').textContent=JSON.stringify({scene:game.state,desired:sound.desiredMusic,playing:music?.key,preparing:sound.musicLoading,readyTracks:[...sound.musicBuffers.keys()],context:sound.ctx?.state,muted:sound.isMuted,volume:sound.volume,musicLevel:sound.musicLevel,loop:music?.source.loop,duration:music?.source.buffer.duration,elapsed:music?Number((sound.ctx.currentTime-music.startedAt).toFixed(2)):0,voices:sound.voices.size},null,2);
+  document.getElementById('audio-status').textContent=JSON.stringify({scene:game.state,desired:sound.desiredMusic,playing:music?.key,preparing:sound.musicLoading,readyTracks:[...sound.musicBuffers.keys()],context:sound.ctx?.state,musicVolume:sound.musicVolume,sfxVolume:sound.sfxVolume,musicLevel:sound.musicLevel,loop:music?.source.loop,duration:music?.source.buffer.duration,elapsed:music?Number((sound.ctx.currentTime-music.startedAt).toFixed(2)):0,voices:sound.voices.size},null,2);
 },300);
 </script></html>

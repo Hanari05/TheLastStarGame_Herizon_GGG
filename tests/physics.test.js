@@ -5,10 +5,11 @@ import { Block } from '../js/block.js';
 import { Camera } from '../js/camera.js';
 import { MemoryStar, StarManager } from '../js/stars.js';
 import { ItemManager, FloatingItem } from '../js/items.js';
-import { Whirlwind, StormSystem, HazardManager } from '../js/hazards.js';
+import { Seagull, Whirlwind, StormSystem, MeteorShower, HazardManager } from '../js/hazards.js';
 import { ASSETS, assetLoader } from '../js/assets.js';
 import { ParallaxBackground } from '../js/background.js';
 import { environment } from './helpers.js';
+import { MeteorImpactSystem } from '../js/meteor-impact.js';
 
 describe('physics', () => {
 let env;
@@ -108,12 +109,124 @@ test('wind affects falling blocks and leaves swinging blocks on their arc', () =
   block.drop(); storm.update(1 / 60, block); assert.ok(block.x > start);
 });
 
+test('wind streaks are sparse and only appear at medium/strong wind without changing drift', () => {
+  const wind=new StormSystem();wind.wind=20;wind.windTarget=20;wind.windTimer=10;wind.breezeCooldown=0;
+  wind.update(.1,null);assert.equal(wind.breezeTime,0);
+  wind.wind=80;wind.windTarget=80;wind.update(.1,null);assert.ok(wind.breezeTime>0);
+  const force=wind.wind;env.calls.length=0;wind.render(env.ctx);
+  assert.equal(env.calls.filter(call=>call[0]==='quadraticCurveTo').length,4);assert.equal(wind.wind,force);
+  wind.update(1.1,null);assert.equal(wind.breezeTime,0);assert.ok(wind.breezeCooldown>0);
+  wind.update(.1,null);assert.equal(wind.breezeTime,0);
+  wind.wind=0;wind.windTarget=0;wind.breezeTime=.5;wind.update(.1,null);assert.equal(wind.breezeTime,0);
+});
+
+test('large meteors unlock at floor six, warn before impact and use a bounded five-to-ten-second interval', t => {
+  t.mock.method(Math,'random',()=>0);
+  const impact=new MeteorImpactSystem();
+  assert.deepEqual(impact.update(100,5,500),[]);assert.equal(impact.untilNext,null);
+  assert.deepEqual(impact.update(0,6,500),[]);assert.equal(impact.untilNext,5);
+  assert.deepEqual(impact.update(5.01,6,500),['meteorWarning']);assert.equal(impact.phase,'warning');
+  assert.equal(impact.intensity,0);assert.equal(impact.untilNext,5);
+  assert.deepEqual(impact.update(1.01,6,500,-200),[]);assert.equal(impact.phase,'falling');
+  assert.equal(impact.startY,-260);
+  assert.deepEqual(impact.update(.81,6,500,-200),['meteorImpact']);assert.equal(impact.phase,'shock');
+  assert.deepEqual(impact.update(.1,6,500),[]);assert.ok(impact.intensity>0&&impact.intensity<=1);
+  impact.update(2.5,6,500);assert.equal(impact.intensity,0);assert.equal(impact.phase,'idle');
+  impact.reset();t.mock.method(Math,'random',()=>.999999);
+  impact.update(0,6,500);assert.ok(impact.untilNext<10&&impact.untilNext>9.99);
+});
+
+test('meteor disturbance increases hanging motion within safe edges and never shifts an already falling block', () => {
+  const a=new Block(225,0,120,40,'blue'),b=new Block(225,0,120,40,'blue');
+  a.setSuspension(600,0);b.setSuspension(600,0);b.disturbance=1;
+  a.update(.1);b.update(.1);assert.ok(b.swingTimer>a.swingTimer);
+  for(let i=0;i<500;i++){b.update(.016);assert.ok(b.x>=11&&b.x+b.width<=439);}
+  b.drop();const x=b.x;b.update(.1);assert.equal(b.x,x);
+});
+
+test('wind indicator reports both directions and three strengths without a false direction near zero', () => {
+  const storm=new StormSystem();
+  for (const [wind,text] of [[0,'↔ GIÓ NHẸ'],[-1,'↔ GIÓ NHẸ'],[-20,'← GIÓ NHẸ'],[20,'→ GIÓ NHẸ'],[-80,'← GIÓ VỪA'],[80,'→ GIÓ VỪA'],[-136,'← GIÓ MẠNH'],[160,'→ GIÓ MẠNH']]) {
+    storm.wind=wind;assert.equal(storm.indicator.text,text);
+  }
+  storm.wind=-136;assert.match(storm.indicator.description,/mạnh.*trái/);
+  storm.wind=80;assert.match(storm.indicator.description,/vừa.*phải/);
+});
+
 test('whirlwind only pulls nearby falling blocks and storm state resets', () => {
   const wind = new Whirlwind(600); const block = new Block(225, 0, 120, 40, 'blue');
   block.x = 145; block.y = -10000; block.drop(); wind.applyForce(block, 1 / 60); assert.equal(block.x, 145);
   block.y = 580; wind.applyForce(block, 1 / 60); assert.ok(block.x > 145);
   const hazards = new HazardManager(); hazards.storm.wind = 123; hazards.setupLevel(3, 740);
   assert.equal(hazards.storm.wind, 0); assert.equal(hazards.storm.windTimer, 0);
+});
+
+test('seagull feedback keeps the original 35px push, collider and one collision per bird', () => {
+  for (const direction of [-1,1]) {
+    const hazards=new HazardManager();hazards.seagullTimer=10;
+    const block=new Block(225,0,120,40,'blue');block.x=170;block.y=400;
+    const bird=new Seagull(420,direction);bird.x=230;hazards.seagulls=[bird];
+    assert.equal(bird.width,36);assert.equal(bird.height,18);
+    assert.deepEqual(hazards.update(0,2,block,700),[]);assert.equal(block.x,170);
+    block.drop();assert.deepEqual(hazards.update(0,2,block,700),['seagull']);
+    assert.equal(block.x,170+direction*35);assert.equal(hazards.feedbacks.length,1);
+    assert.deepEqual(hazards.update(0,2,block,700),[]);assert.equal(block.x,170+direction*35);
+    hazards.render(env.ctx,{y:0,isVisible:()=>true},2);
+    hazards.renderFeedback(env.ctx,{y:0,isVisible:()=>true},2);
+    assert.equal(block.x,170+direction*35); // Rendering cannot apply an extra push.
+    hazards.update(.7,2,block,700);assert.equal(hazards.feedbacks.length,0);
+  }
+});
+
+test('map 3 celestial attraction preserves fall-only force and radius, with only one sound event per block', () => {
+  for (const direction of [-1,1]) {
+    const hazards=new HazardManager();hazards.setupLevel(3,600);hazards.seagullTimer=10;
+    const wind=hazards.whirlwinds[0];wind.x=225;wind.speed=0;
+    const block=new Block(225,0,120,40,'blue');block.x=225-direction*30-60;block.y=480;
+    const initial=block.x,dt=1/60;
+    assert.deepEqual(hazards.update(dt,3,block,600),[]);assert.equal(block.x,initial);
+    block.drop();assert.deepEqual(hazards.update(dt,3,block,600),['whirlwind']);
+    assert.ok(Math.abs(block.x-initial-direction*95*(1-30/90)*dt)<1e-10);
+    assert.equal(wind.pulling,true);assert.ok(wind.feedbackTime>0);
+    for(let i=0;i<5;i++) assert.deepEqual(hazards.update(dt,3,block,600),[]);
+    block.x=225+90-60; // Center exactly on boundary: no force.
+    assert.deepEqual(hazards.update(dt,3,block,600),[]);assert.equal(block.x,255);
+    assert.equal(wind.pulling,false);
+    block.x=225-direction*30-60;assert.deepEqual(hazards.update(dt,3,block,600),[]);
+    const next=new Block(225,0,120,40,'blue');next.x=initial;next.y=480;next.drop();
+    assert.deepEqual(hazards.update(dt,3,next,600),['whirlwind']);
+    hazards.reset();assert.equal(hazards.feedbacks.length,0);assert.equal(hazards.whirlwinds.length,0);
+  }
+});
+
+test('map 2 has birds and wind, while map 3 has attraction and decorative meteors only', () => {
+  const hazards=new HazardManager(),block=new Block(225,0,120,40,'blue');
+  block.drop();hazards.setupLevel(2,600);hazards.seagullTimer=10;
+  assert.equal(hazards.whirlwinds.length,0);
+  Object.assign(hazards.storm,{wind:-100,windTarget:-100,windTimer:10});
+  let x=block.x;const meteorY=hazards.meteors.particles[0].y;
+  hazards.update(.1,2,block,600);assert.equal(block.x,x-10);
+  assert.equal(hazards.meteors.particles[0].y,meteorY);
+  hazards.setupLevel(3,600);assert.equal(hazards.whirlwinds.length,1);
+  Object.assign(hazards.storm,{wind:160,windTarget:160,windTimer:10});
+  block.y=-5000;x=block.x;
+  hazards.update(.1,3,block,600);assert.equal(block.x,x); // No map 3 global wind.
+  assert.equal(hazards.seagulls.length,0);
+  env.calls.length=0;hazards.renderFeedback(env.ctx,{y:0,isVisible:()=>true},3);
+  const field=hazards.whirlwinds[0];field.feedbackTime=.3;field.feedbackX=225;field.feedbackY=500;field.pullDirection=1;
+  hazards.renderFeedback(env.ctx,{y:0,isVisible:()=>true},3);
+  assert.ok(env.calls.some(call=>call[0]==='fillText'&&call[1].includes('LỰC HÚT')));
+});
+
+test('tiny meteors fall diagonally, wrap safely and render star heads without touching physics', () => {
+  const shower=new MeteorShower();assert.equal(shower.particles.length,CONFIG.METEOR_COUNT);
+  const star=shower.particles[0];Object.assign(star,{x:100,y:100,speed:300});
+  shower.update(.1);assert.equal(star.y,130);assert.equal(star.x,106.6);
+  Object.assign(star,{x:500,y:900});shower.update(0);
+  assert.equal(star.y,-20);assert.ok(star.x>=0&&star.x<=CONFIG.CANVAS_WIDTH);
+  env.calls.length=0;shower.render(env.ctx);
+  assert.equal(env.calls.filter(call=>call[0]==='closePath').length,CONFIG.METEOR_COUNT);
+  assert.equal(env.calls.filter(call=>call[0]==='arc').length,CONFIG.METEOR_COUNT);
 });
 
 test('changing item selection consumes only the item actually used', () => {

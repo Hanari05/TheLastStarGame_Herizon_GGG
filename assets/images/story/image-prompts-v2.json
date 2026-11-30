@@ -1,0 +1,21 @@
+{
+  "mode": "built-in image_gen",
+  "images": [
+    {
+      "file": "memory-home-v2.png",
+      "references": [
+        "memory-home-v1.png",
+        "story-panel-5.png"
+      ],
+      "prompt": "Use case: illustration-story, precise narrative revision of image 1. Image 1 is the earlier home memory painting to REVISE. Image 2 is the original game intro STYLE and CHARACTER reference. Produce a revised finished 3:2 landscape memory-card illustration. Preserve the tactile gouache/pastel/colored-pencil grain, cobalt-indigo/plum night, lavender clouds, mossy greens, restrained golden light, and the same little golden four-point star traveler with white rounded body and turquoise crossbody bag seen from behind. CHANGE THE NARRATIVE AND COMPOSITION: a SMALL family of three sits close together at the edge of a porch in the city's rural outskirts, ALL seen from behind and looking UP at a richly star-filled sky; their heads are simple dark silhouettes, no visible eyes, nose, mouth or detailed faces. The child can raise one small hand toward a bright star, parents' shoulders touching. Set the family and modest cottage farther away, occupying a small lower-left/middle portion, not a large front-facing portrait. The star traveler stands in nearer grassy foreground, also from behind, visually distinct but small, observing the shared sky. Emphasize landscape, atmosphere and the little star: about upper HALF of picture is expansive star-filled indigo sky with sparse lilac clouds; lower half quiet field, roof, porch and tiny seated figures. One subdued sheltered porch lamp illuminates a small patch near the house, no broad artificial glow masking the sky. Strong readable silhouettes when reduced to 274x177 pixels; family togetherness readable through posture, NOT faces. Original scene, emotionally gentle, nostalgic and magical. Full-bleed opaque rectangular painting, no text, UI, frame, gutters, watermarks, black/white empty corners. No giant moon, no close-up human faces, no frontal faces, no photorealism, no 3D, no smooth vector."
+    },
+    {
+      "file": "memory-sea-v2.png",
+      "references": [
+        "memory-sea-v1.png",
+        "memory-home-v2.png"
+      ],
+      "prompt": "Use case: illustration-story, narrative revision. Image 1 is the earlier SEA memory painting to revise; image 2 is the approved HOME memory painting whose scale, hand-painted texture, palette and anonymity of people must match. Create the second memory, 'Under the same sky', as one finished landscape 3:2 full-bleed illustration. Quiet Vietnamese sea at night with THREE small wooden fishing boats at different distances beneath a gentle luminous moon and many bright stars. Fishermen are tiny dark silhouettes seen only from behind or at great distance, tilting their heads upward toward moon and stars. No visible human eyes, mouths, noses, expressions or detailed faces; no foreground human portraits. One modest amber lantern on each boat casts a small warm reflection, leaving the sky dark. No broad searchlight beam. A low coastline is faintly visible at the horizon. The same little golden four-point star traveler with rounded white body and turquoise crossbody bag, seen from behind, stands on a grassy foreground shore/rock and looks toward boats and stars; the traveler and landscape are the visual focus, people only establish scale. Sky takes roughly half the composition, sea and shore the other half. Match the approved home painting's tactile gouache, waxy colored-pencil strokes, soft pastel grain, cobalt/indigo/plum sky, lilac clouds, dark teal water, mossy green grass, warm yellow moon/stars and small golden lantern reflections. Delicate, nostalgic, peaceful hand-painted storybook, not glossy vector, not photorealistic or 3D. Strong simple shapes legible as a 274x177 memory card. Boats and traveler inside central safe 85% so slight cropping never removes them. No typography, captions, UI, frames, gutters, logos or watermarks. Preserve the original little star's design. All humans remain small, faceless, and viewed from behind."
+    }
+  ]
+}

@@ -32,6 +32,7 @@ export const CONFIG = {
     },
     3: {
       name: 'Tầng Mây & Bầu Trời Mở',
+      foundationBottom: 680,
       targetBlocks: 30,
       starMilestones: [8, 18, 29],
       blockVariations: [
@@ -72,7 +73,12 @@ export const CONFIG = {
   WHIRLWIND_RADIUS: 90,
   WHIRLWIND_PULL_FORCE: 95,
   MAX_WIND_FORCE: 160,
-  RAIN_COUNT: 36,
+  METEOR_COUNT: 36,
+  METEOR_IMPACT: {
+    startFloor: 6, minInterval: 5, maxInterval: 10,
+    warningDuration: 1, fallDuration: .8, shakeDuration: 2.4,
+    speedBoost: .8, reachBoost: 18
+  },
 
   // --- DEV-10 & DEV-11: CẤU HÌNH ITEM & ESG ---
   ITEM_TYPES: {

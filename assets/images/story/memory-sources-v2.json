@@ -1,0 +1,18 @@
+{
+  "images": [
+    {
+      "file": "memory-home-v2.png",
+      "subject": "Gia đình quay lưng cùng nhìn trời sao, ngôi sao nhỏ trên bãi cỏ.",
+      "source": "OpenAI built-in image_gen, reference-guided narrative revision",
+      "sha256": "2cccfdae103b47a0deeb7df50d3030f910b2bbf35b7c0390d246cad4f63d120a"
+    },
+    {
+      "file": "memory-sea-v2.png",
+      "subject": "Ba tàu cá dưới trăng và sao, ngư dân là bóng nhỏ, ngôi sao đứng bên bờ.",
+      "source": "OpenAI built-in image_gen, reference-guided narrative revision",
+      "sha256": "cae54e6beaf06275b5266b3e5e8d20f37c784e41e97e61beb97dee2a5a5c6058"
+    }
+  ],
+  "promptFile": "image-prompts-v2.json",
+  "referenceStyle": "Existing Figma intro paintings, story-panel-5.png"
+}

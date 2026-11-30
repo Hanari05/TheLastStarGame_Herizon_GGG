@@ -25,6 +25,7 @@ export class Block {
     this.swingSpeed = CONFIG.BASE_SWING_SPEED;
     this.swingTimer = 0;
     this.dropSpeed = CONFIG.DROP_SPEED;
+    this.disturbance = 0;
 
     // Vị trí thực tế của khối
     if (isBase) {
@@ -125,7 +126,10 @@ export class Block {
 
   // TÍNH TOÁN TỌA ĐỘ VÒNG CUNG CON LẮC
   calculateArcPosition() {
-    const currentAngle = this.maxAngle * Math.sin(this.swingTimer);
+    const safeReach=(CONFIG.CANVAS_WIDTH-this.width)/2-12;
+    const extraAngle=this.disturbance*CONFIG.METEOR_IMPACT.reachBoost/this.ropeLength;
+    const amplitude=Math.min(this.maxAngle+extraAngle,Math.asin(Math.min(.95,safeReach/this.ropeLength)));
+    const currentAngle = amplitude * Math.sin(this.swingTimer);
     // Tọa độ tâm đáy dây
     const bottomRopeX = this.pivotX + this.ropeLength * Math.sin(currentAngle);
     const bottomRopeY = this.pivotY + this.ropeLength * Math.cos(currentAngle);
@@ -137,7 +141,7 @@ export class Block {
 
   update(dt) {
     if (this.state === BlockState.SWINGING) {
-      this.swingTimer += this.swingSpeed * dt;
+      this.swingTimer += (this.swingSpeed+this.disturbance*CONFIG.METEOR_IMPACT.speedBoost) * dt;
       this.calculateArcPosition();
     } else if (this.state === BlockState.FALLING || this.state === BlockState.MISSED) {
       // RƠI THEO PHƯƠNG THẲNG ĐỨNG: Giữ nguyên trục X, chỉ tăng trục Y

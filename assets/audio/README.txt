@@ -19,7 +19,13 @@ audio unlock; the selected map and subsequent map are prepared in advance.
 At most two decoded tracks are cached, with downloaded bytes reused after eviction.
 Replaying the same map preserves the
 current music position. Settings/results lower music; hiding the tab suspends
-audio. The shared volume/mute controls affect both music and sound effects.
+audio. Separate Sound and Music sliders control independent gain buses and
+save their levels independently. Sound affects sampled and synthesized SFX;
+Music affects background tracks and optional video audio. A zero level mutes
+only that channel. Scene ducking multiplies the selected Music level, so opening
+settings/results cannot unmute music set to zero. Changing Music preserves the
+current playback position. Legacy shared volume/mute preferences migrate to
+both channels when no independent preferences have been saved yet.
 Browser audio starts after the first keyboard/pointer interaction.
 
 SFX from Kenney (CC0):
@@ -29,6 +35,23 @@ SFX from Kenney (CC0):
   https://kenney.nl/assets/interface-sounds
   https://kenney.nl/assets/music-jingles
 Other land/star/miss cues retain their short synthesized sounds.
+Button activation uses a quiet 65 ms synthesized sine chime (660 to 880 Hz),
+with a 6 ms attack to avoid a sharp click. Mouse, touch and keyboard activation
+share one native click listener inside the game; disabled buttons, sliders and
+the gameplay canvas do not trigger it. This cue uses the Sound bus, including
+its zero-volume mute, independently of Music. No extra audio download is needed.
+Hazard feedback uses two quiet synthesized cues on the same Sound bus:
+  map 2 seagull: 100 ms triangle glide, 760 to 510 Hz, peak gain 0.07
+  map 3 celestial attraction (internal cue key: whirlwind):
+    180 ms sine glide, 300 to 520 Hz, peak gain 0.045
+Both have a gentle 12 ms attack. Bird feedback occurs on its one-time collision;
+attraction feedback occurs only once per affected falling block, avoiding repeated
+audio while it remains inside the radius. Music settings do not affect them.
+Large map 3 meteors add two quiet Sound cues with the same gentle attack:
+  meteorWarning: 120 ms sine, 420 to 560 Hz, peak gain 0.035
+  meteorImpact: 220 ms triangle, 140 to 60 Hz, peak gain 0.08
+One warning and one impact cue per event; neither loops. Sound at zero silences
+both while Music remains independent.
 
 See sources.json for source filenames, trim points, durations and provenance.
 See licenses/ for the original license documents. Gates of Heaven audio is

@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><base href="/"><title>Kiểm tra gió và lực hút thiên thể</title>
+<link rel="stylesheet" href="/css/style.css">
+<style>body{display:block;overflow:auto;padding:12px;font:13px system-ui;background:#101425}nav{display:flex;flex-wrap:wrap;gap:8px}nav button{padding:10px;background:#226381;color:white;border:1px solid #aad;border-radius:8px}pre{white-space:pre-wrap}#game-container{width:min(450px,100vw);margin:12px auto}</style>
+<nav><button data-demo="live">Map 2 thực tế</button><button data-demo="live3">Map 3 thực tế</button><button data-demo="bird-right">Hải âu →</button><button data-demo="bird-left">Hải âu ←</button><button data-demo="wind-right">Gió map 2 →</button><button data-demo="wind-left">Gió map 2 ←</button><button data-demo="vortex-right">Lực hút →</button><button data-demo="vortex-left">Lực hút ←</button><button data-demo="meteor-warning">Sao băng: báo trước</button><button data-demo="meteor-falling">Sao băng: đang rơi</button><button data-demo="meteor-shock">Sao băng: rung chấn</button><button data-width="320">320 px</button><button data-width="450">450 px</button></nav>
+<pre id="report">Đang tải…</pre>
+<script type="module">
+import {Game} from '/js/game.js';
+import {Seagull} from '/js/hazards.js';
+import {soundManager,ASSETS} from '/js/assets.js';
+import {Block} from '/js/block.js';
+const markup=new DOMParser().parseFromString(await(await fetch('/index.html')).text(),'text/html');
+document.body.append(markup.getElementById('game-container'));
+const game=new Game(document.getElementById('gameCanvas'));
+game.storage.data=structuredClone(game.storage.data);game.storage.save=()=>true;game.settings.save=()=>true;
+game.storage.data.unlockedLevels=[1,2,3];
+const update=game.update.bind(game);let preview=false,scenario='live',delta=0,cues=[];
+game.update=dt=>{if(!preview)update(dt);};
+function demo(kind){
+  const level=kind.startsWith('meteor')||kind.startsWith('vortex')||kind==='live3'?3:2;
+  scenario=kind;preview=!kind.startsWith('live');game.startLevel(level);game.ui.feedback.classList.remove('show');
+  delta=0;cues=[];
+  if(!preview)return;
+  if(kind.startsWith('meteor')) {
+    const src=ASSETS.BLOCKS.map3;
+    for(let i=0;i<6;i++) {
+      const top=game.landedBlocks.at(-1),next=new Block(165,0,120,Block.heightForAsset(120,src,40),'blue',true,src);
+      next.y=next.getLandingY(top);game.landedBlocks.push(next);
+    }
+    const top=game.landedBlocks.at(-1);game.floor=6;game.camera.y=top.y-560;
+    game.character.reset(top);game.spawnNextBlock();game.updateHUD();game.updateHazardHint();
+    game.hazards.update(0,3,game.currentBlock,top.y,0,game.camera.y);
+    const impact=game.hazards.impacts;impact.untilNext=0;
+    cues.push(...impact.update(.01,6,top.y,game.camera.y));
+    if(kind!=='meteor-warning')cues.push(...impact.update(1.01,6,top.y,game.camera.y));
+    if(kind==='meteor-falling')impact.update(.4,6,top.y,game.camera.y);
+    if(kind==='meteor-shock'){cues.push(...impact.update(.81,6,top.y,game.camera.y));impact.update(.2,6,top.y,game.camera.y);}
+    game.currentBlock.disturbance=impact.intensity;
+    for(const cue of cues)soundManager.play(cue);
+    return;
+  }
+  const block=game.currentBlock,top=game.landedBlocks.at(-1),direction=kind.endsWith('left')?-1:1;
+  block.x=225-block.width/2;block.y=top.y-100-block.height/2;block.drop();
+  game.hazards.seagullTimer=10;
+  Object.assign(game.hazards.storm,{wind:0,windTarget:0,windTimer:10});
+  if(kind.startsWith('bird')){
+    game.hazards.whirlwinds=[];
+    const bird=new Seagull(block.y+block.height/2,direction);bird.x=225-bird.speed/60;
+    game.hazards.seagulls=[bird];
+  }else if(kind.startsWith('vortex')){
+    const vortex=game.hazards.whirlwinds[0];vortex.x=225+direction*35-vortex.speed/60;
+  }else{
+    Object.assign(game.hazards.storm,{wind:direction*136,windTarget:direction*136});
+    game.hazards.storm.breezeCooldown=0;
+  }
+  const before=block.x;cues=game.hazards.update(1/60,level,block,top.y);delta=block.x-before;
+  game.updateWindHUD();
+  if(kind.startsWith('wind'))game.hazards.storm.breezeTime=.58;
+  for(const cue of cues)soundManager.play(cue);
+}
+document.querySelector('nav').addEventListener('click',event=>{
+  if(event.target.dataset.width)game.container.style.width=event.target.dataset.width+'px';
+  if(event.target.dataset.demo)demo(event.target.dataset.demo);
+});
+setInterval(()=>{document.getElementById('report').textContent=JSON.stringify({scenario,preview,scene:game.state,map:game.currentLevel,delta,cues,feedbacks:game.hazards.feedbacks.length,pulling:game.hazards.whirlwinds.some(w=>w.pulling),meteors:game.currentLevel===3?game.hazards.meteors.particles.length:0,impact:game.hazards.impacts.phase,disturbance:game.currentBlock?.disturbance,sound:soundManager.sfxVolume,music:soundManager.musicVolume,note:'Minh họa giữ hình; chế độ thực tế chạy bình thường. Không ghi tiến trình.'},null,2);},200);
+demo('live');
+</script></html>

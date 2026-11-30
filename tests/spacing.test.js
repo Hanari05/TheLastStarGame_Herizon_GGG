@@ -78,13 +78,19 @@ describe('visible contact and suspension', () => {
     assert.ok(bird.bounds.left <= bird.x - 16 && bird.bounds.right >= bird.x + 16);
   });
 
-  test('Map 3 ground boundary aligns with the bottom of the foundation, not the middle of play', () => {
+  test('Map 3 moon surface is raised, tracks the camera and meets the foundation', () => {
     const img = assetLoader.getImage(ASSETS.BACKGROUNDS.map3);
     img.isLoaded = true; img.naturalWidth = 804; img.naturalHeight = 6694;
     new ParallaxBackground().render(env.ctx, { y: 0 }, 3, 0);
     const draw = env.calls.find(call => call[0] === 'drawImage');
     const groundScreenY = draw[3] + 5873 * (draw[4] / 804);
-    assert.ok(Math.abs(groundScreenY - 784) < 1e-6);
+    assert.ok(Math.abs(groundScreenY - 640) < 1e-6);
+    const game=new Game(env.canvas);game.storage.unlockLevel(3);game.startLevel(3);
+    const base=game.landedBlocks[0];
+    assert.equal(base.y+base.height,680);assert.ok(base.y<640);
+    env.calls.length=0;new ParallaxBackground().render(env.ctx,{y:-50},3,0);
+    assert.ok(env.calls.some(call=>call[0]==='translate'&&call[2]===690));
+    assert.ok(env.calls.filter(call=>call[0]==='ellipse').length>20);
   });
 
   test('Map 1 begins above the bottom edge with the lawn aligned to its foundation and follows the camera', () => {

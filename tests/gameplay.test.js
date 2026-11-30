@@ -81,6 +81,68 @@ test('input outside the canvas and repeating Space do not drop blocks', () => {
   assert.equal(game.currentBlock.state, BlockState.FALLING);
 });
 
+test('wind HUD follows current map 2 wind, freezes on pause, resets on replay and stays hidden on other maps', () => {
+  const game=create();game.storage.unlockLevel(2);game.startLevel(2);
+  assert.equal(game.ui.wind.textContent,'↔ GIÓ NHẸ');
+  game.hazards.storm.wind=-136;game.hazards.storm.windTarget=-136;game.hazards.storm.windTimer=10;
+  game.update(1/60);assert.equal(game.ui.wind.textContent,'← GIÓ MẠNH');
+  assert.equal(game.ui.wind.attributes.get('aria-label'),'Gió mạnh thổi sang trái');
+  game.openSettings();game.update(10);assert.equal(game.ui.wind.textContent,'← GIÓ MẠNH');
+  game.startLevel(2);assert.equal(game.ui.wind.textContent,'↔ GIÓ NHẸ');
+  assert.equal(game.ui.wind.classList.contains('hidden'),false);
+  for (const level of [1,3]) {
+    game.storage.unlockLevel(level);game.startLevel(level);
+    assert.equal(game.ui.wind.classList.contains('hidden'),true);
+  }
+});
+
+test('map 2 guide and hazard feedback pause with gameplay and reset when replaying', t => {
+  const game=create();game.storage.unlockLevel(2);game.startLevel(2);
+  assert.equal(game.ui.hazardHint.classList.contains('hidden'),false);
+  const cues=[];t.mock.method(soundManager,'play',cue=>cues.push(cue));
+  t.mock.method(game.hazards,'update',()=>['seagull','whirlwind']);
+  game.update(.1);assert.deepEqual(cues,['seagull','whirlwind']);
+  game.openSettings();const time=game.hazardHintTime;
+  game.update(10);assert.equal(game.hazardHintTime,time);assert.equal(cues.length,2);
+  game.closeSettings();game.hazardHintTime=.01;game.update(.02);
+  assert.equal(game.ui.hazardHint.classList.contains('hidden'),true);
+  game.startLevel(2);assert.equal(game.hazardHintTime,8);
+  assert.equal(game.ui.hazardHint.classList.contains('hidden'),false);
+  game.startLevel(1);assert.equal(game.ui.hazardHint.classList.contains('hidden'),true);
+  game.storage.unlockLevel(3);game.startLevel(3);
+  assert.match(game.ui.hazardHint.textContent,/Lực hút thiên thể/);
+  assert.equal(game.ui.hazardHint.classList.contains('hidden'),false);
+});
+
+test('large meteor phases freeze in settings, leave tower contacts intact and reset on replay/map change', () => {
+  const game=create();game.storage.unlockLevel(3);game.startLevel(3);game.floor=6;
+  game.hazards.impacts.untilNext=.01;game.update(.02);assert.equal(game.hazards.impacts.phase,'warning');
+  game.openSettings();const remaining=game.hazards.impacts.untilNext;
+  game.update(10);assert.equal(game.hazards.impacts.untilNext,remaining);assert.equal(game.hazards.impacts.phaseTime,0);
+  game.closeSettings();game.update(1.01);game.update(.81);game.update(.1);
+  assert.ok(game.hazards.impacts.intensity>0);assert.ok(game.currentBlock.disturbance>0);
+  const positions=game.landedBlocks.map(block=>[block.x,block.y]);game.render();
+  assert.deepEqual(game.landedBlocks.map(block=>[block.x,block.y]),positions);
+  game.startLevel(3);assert.equal(game.hazards.impacts.phase,'idle');assert.equal(game.currentBlock.disturbance,0);
+  game.startLevel(1);game.floor=10;game.update(10);assert.equal(game.hazards.impacts.phase,'idle');
+});
+
+test('button feedback covers nested labels and keyboard clicks, but excludes disabled controls and canvas', t => {
+  const game=create(), cues=[];
+  t.mock.method(soundManager,'play',type=>{cues.push(type);});
+  const button={disabled:false,getAttribute:()=>null};
+  const target={closest:selector=>selector==='button'?button:null};
+  // Native click is shared by pointer and keyboard activation; pointerdown alone is silent.
+  game.container.dispatch('pointerdown',{target});assert.deepEqual(cues,[]);
+  game.container.dispatch('click',{target,detail:1});
+  game.container.dispatch('click',{target,detail:0});assert.deepEqual(cues,['click','click']);
+  button.disabled=true;game.container.dispatch('click',{target});
+  button.disabled=false;button.getAttribute=()=> 'true';game.container.dispatch('click',{target});
+  game.container.dispatch('click',{target:game.canvas});
+  game.container.dispatch('click',{target:game.ui.sfxVolume});
+  assert.deepEqual(cues,['click','click']);
+});
+
 test('pause, background tab and resume cannot advance or drop blocks', () => {
   const game = create(); game.startJourney(1);
   game.togglePause(); const y = game.currentBlock.y;
@@ -123,21 +185,22 @@ test('pickup path stops at the top surface instead of collecting through the tow
   assert.ok(Math.abs(game.landedBlocks[1].y - block.getLandingY(base)) < 1e-6);
 });
 
-test('map 3 wind contact at floor 10 resolves instead of hovering forever above the meteor', () => {
+test('legacy diagonal contact at floor 10 still resolves above the meteor after the hazard swap', t => {
   const game=create(); game.storage.unlockLevel(3); game.startLevel(3);
   const src=ASSETS.BLOCKS.map3;
   const top=new Block(170.29460095439467,27.874415935672417,135,Block.heightForAsset(135,src,42),'blue',true,src);
   const block=new Block(225,0,120,Block.heightForAsset(120,src,40),'blue',false,src);
   block.x=209.82689860156265; block.y=-39.12855453216384; block.drop();
   game.floor=10; game.landedBlocks=[top]; game.currentBlock=block;
-  Object.assign(game.hazards.storm,{wind:65.34432042046438,windTarget:65.34432042046438,windTimer:10});
+  // Preserve the precise horizontal crossing that originally reproduced the bug.
+  t.mock.method(game.hazards,'update',dt=>{block.applyDrift(65.34432042046438*dt);return [];});
   game.update(1/30);
   assert.equal(game.floor,11); assert.equal(block.state,BlockState.LANDED);
   assert.ok(Math.abs(block.y-block.getLandingY(top))<1e-7);
   assert.notEqual(game.currentBlock,block); assert.equal(game.state,'playing');
 });
 
-for(const level of [1,2,3])for(const fps of [30,60,144])test(`Map ${level} at ${fps} FPS: all floors resolve with actual wind, birds, rain and drawing enabled`,t=>{
+for(const level of [1,2,3])for(const fps of [30,60,144])test(`Map ${level} at ${fps} FPS: all floors resolve with wind, birds, celestial attraction and meteors enabled`,t=>{
   const random=Math.random;
   let seed=1;
   Math.random=()=>((seed=Math.imul(seed,1664525)+1013904223)>>>0)/4294967296;
@@ -159,7 +222,8 @@ for(const level of [1,2,3])for(const fps of [30,60,144])test(`Map ${level} at ${
     assert.ok(game.currentBlock!==falling||game.state==='result',`Map ${level} floor ${floor}: falling block stalled`);
   }
   assert.equal(game.floor,CONFIG.LEVELS[level].targetBlocks);assert.equal(game.state,'result');
-  if(level===3){assert.equal(game.hazards.storm.drops.length,CONFIG.RAIN_COUNT);assert.notEqual(game.hazards.storm.wind,0);}
+  if(level===2){assert.notEqual(game.hazards.storm.wind,0);assert.equal(game.hazards.whirlwinds.length,0);}
+  if(level===3){assert.equal(game.hazards.meteors.particles.length,CONFIG.METEOR_COUNT);assert.equal(game.hazards.storm.wind,0);assert.equal(game.hazards.whirlwinds.length,1);}
 });
 
 test('centered alternating-size runs earn rank S in all three maps', () => {
@@ -200,6 +264,7 @@ test('full physical playthrough collects stars, records 650 points and returns t
     game.ui.btnNext.click();
     if (level < 3) game.ui.btnCloseMemory.click();
   }
+  assert.equal(game.state, 'outro'); game.ui.btnSkipOutro.click();
   assert.equal(game.state, 'victory');
   assert.deepEqual(game.storage.data.completedLevels, [1, 2, 3]);
   assert.equal(game.ui.endScore.textContent, 'Tổng điểm lượt chơi: 650');
@@ -214,9 +279,10 @@ test('replaying replaces a map result and victory does not falsely claim every m
   game.ui.btnNext.click(); game.ui.btnCloseMemory.click(); finish(game, 3, 160);
   game.ui.btnNext.click(); game.ui.btnCloseMemory.click(); finish(game, 3, 240);
   game.ui.btnNext.click();
+  assert.equal(game.state, 'outro'); game.ui.btnSkipOutro.click();
   assert.equal(game.ui.endScore.textContent, 'Tổng điểm lượt chơi: 530');
   assert.equal(game.ui.endTitle.textContent, 'ĐÃ ĐI HẾT HÀNH TRÌNH!');
-  game.ui.btnReplay.click(); finish(game, 3, 250); game.ui.btnNext.click();
+  game.ui.btnReplay.click(); finish(game, 3, 250); game.ui.btnNext.click(); game.ui.btnSkipOutro.click();
   assert.equal(game.state, 'victory');
   assert.equal(game.ui.btnNext.onclick, undefined);
   assert.equal(game.ui.endScore.textContent, 'Tổng điểm lượt chơi: 540');
@@ -264,7 +330,7 @@ test('all configured non-optional assets and local module imports exist', () => 
       assert.ok(existsSync(new URL(`../${value}`, import.meta.url)), value);
     } else if (value && typeof value === 'object') Object.values(value).forEach(visit);
   };
-  for (const key of ['BACKGROUNDS', 'BLOCKS', 'STORY_IMAGES', 'OPENING_PANELS', 'CHARACTER', 'UI', 'SOUNDS', 'MUSIC']) visit(ASSETS[key]);
+  for (const key of ['BACKGROUNDS', 'BLOCKS', 'STORY_IMAGES', 'OPENING_PANELS', 'CHARACTER', 'UI', 'SOUNDS', 'MUSIC', 'OUTRO']) visit(ASSETS[key]);
   const source = readFileSync(new URL('../js/game.js', import.meta.url), 'utf8');
   for (const [, file] of source.matchAll(/from ['"](\.[^'"]+)['"]/g)) {
     assert.ok(existsSync(new URL(`../js/${file}`, import.meta.url)), file);
@@ -275,7 +341,7 @@ test('settings opens from the menu and restores it without starting gameplay', (
   const game = create(); game.ui.btnSettings.click();
   assert.equal(game.state, 'settings');
   assert.equal(game.ui.settingsModal.classList.contains('hidden'), false);
-  assert.equal(env.document.activeElement, game.ui.btnMute);
+  assert.equal(env.document.activeElement, game.ui.sfxVolume);
   game.ui.btnCloseSettings.click();
   assert.equal(game.state, 'start');
   assert.equal(game.ui.settingsModal.classList.contains('hidden'), true);
@@ -293,22 +359,24 @@ test('settings freezes gameplay and closing restores playing or the existing pau
   assert.equal(game.state, 'paused');
 });
 
-test('mute and volume persist and apply to effects and optional video', () => {
-  const game = create(); game.openSettings(); game.ui.btnMute.click();
-  game.ui.volume.value = '37'; game.ui.volume.dispatch('input');
-  assert.equal(soundManager.isMuted, true); assert.equal(soundManager.volume, .37);
-  assert.equal(game.ui.video.muted, true); assert.equal(game.ui.video.volume, .37);
+test('separate Sound and Music sliders persist independently; video follows Music only', () => {
+  const game = create(); game.openSettings();
+  game.ui.sfxVolume.value = '21'; game.ui.sfxVolume.dispatch('input');
+  game.ui.musicVolume.value = '37'; game.ui.musicVolume.dispatch('input');
+  assert.equal(soundManager.sfxVolume,.21); assert.equal(soundManager.musicVolume,.37);
+  assert.equal(game.ui.video.muted,false); assert.equal(game.ui.video.volume,.37);
   const reloaded = create();
-  assert.equal(reloaded.settings.muted, true); assert.equal(reloaded.settings.volume, .37);
-  assert.equal(reloaded.ui.volumeValue.textContent, '37%');
-  reloaded.ui.btnMute.click(); assert.equal(soundManager.isMuted, false);
+  assert.equal(reloaded.settings.sfxVolume,.21); assert.equal(reloaded.settings.musicVolume,.37);
+  assert.equal(reloaded.ui.sfxVolumeValue.textContent,'21%'); assert.equal(reloaded.ui.musicVolumeValue.textContent,'37%');
+  reloaded.ui.musicVolume.value='0';reloaded.ui.musicVolume.dispatch('input');
+  assert.equal(reloaded.ui.video.muted,true);assert.equal(soundManager.sfxVolume,.21);
 });
 
 test('keyboard focus stays in settings and Escape closes even from a focused button', () => {
   const game = create(); game.openSettings();
-  env.window.dispatch('keydown', { code: 'Tab' }); assert.equal(env.document.activeElement, game.ui.volume);
+  env.window.dispatch('keydown', { code: 'Tab' }); assert.equal(env.document.activeElement, game.ui.musicVolume);
   env.window.dispatch('keydown', { code: 'Tab' }); assert.equal(env.document.activeElement, game.ui.btnCloseSettings);
-  env.window.dispatch('keydown', { code: 'Tab' }); assert.equal(env.document.activeElement, game.ui.btnMute);
+  env.window.dispatch('keydown', { code: 'Tab' }); assert.equal(env.document.activeElement, game.ui.sfxVolume);
   env.window.dispatch('keydown', { code: 'Tab', shiftKey: true }); assert.equal(env.document.activeElement, game.ui.btnCloseSettings);
   env.window.dispatch('keydown', { code: 'Escape', target: {closest: () => true} });
   assert.equal(game.state, 'start');
@@ -322,8 +390,8 @@ test('in-game settings offers Resume, Replay and Menu and restarting preserves s
   assert.equal(game.ui.btnSupport.classList.contains('hidden'), true);
   assert.equal(game.ui.btnRestartSettings.classList.contains('hidden'), false);
   assert.equal(game.ui.helpContent.classList.contains('hidden'), true);
-  game.ui.volume.value = '37'; game.ui.volume.dispatch('input');
-  for (const control of [game.ui.volume, game.ui.btnCloseSettings, game.ui.btnRestartSettings, game.ui.btnExit, game.ui.btnMute]) {
+  game.ui.musicVolume.value = '37'; game.ui.musicVolume.dispatch('input');
+  for (const control of [game.ui.musicVolume, game.ui.btnCloseSettings, game.ui.btnRestartSettings, game.ui.btnExit, game.ui.sfxVolume]) {
     env.window.dispatch('keydown', {code:'Tab'}); assert.equal(env.document.activeElement, control);
   }
   const priorRun = game.runId;
@@ -332,7 +400,7 @@ test('in-game settings offers Resume, Replay and Menu and restarting preserves s
   assert.equal(game.floor, 0); assert.equal(game.score, 0); assert.equal(game.lives, 3);
   assert.equal(game.stars.collectedCount, 0); assert.equal(game.character.jumps, 0);
   assert.equal(game.character.jumping, false); assert.equal(game.camera.y, 0);
-  assert.equal(game.settings.volume, .37); assert.equal(game.storage.data.bestScores[1], 150);
+  assert.equal(game.settings.musicVolume, .37); assert.equal(game.storage.data.bestScores[1], 150);
   assert.equal(game.storage.isLevelUnlocked(2), true);
   assert.equal(game.ui.settingsModal.classList.contains('hidden'), true);
   game.floor = 3; game.ui.btnRestartSettings.click(); assert.equal(game.floor, 3);
@@ -448,10 +516,10 @@ test('leaving settings from a memory screen hides it and invalidates delayed ima
 test('bad saved settings recover defaults and volume stays within bounds', () => {
   for (const saved of ['null', '{bad', '{"muted":"yes","volume":"loud"}']) {
     env.data.set('THE_LAST_STAR_SETTINGS_V1', saved);
-    const settings = new SettingsStore(); assert.equal(settings.muted, false); assert.equal(settings.volume, 1);
+    const settings = new SettingsStore(); assert.equal(settings.musicVolume, 1); assert.equal(settings.sfxVolume, 1);
   }
   env.data.set('THE_LAST_STAR_SETTINGS_V1', '{"muted":true,"volume":10}');
-  assert.equal(new SettingsStore().volume, 1);
+  assert.equal(new SettingsStore().musicVolume, 0); assert.equal(new SettingsStore().sfxVolume, 0);
 });
 
 test('master gain responds to mute and volume changes with a short click-free ramp', () => {

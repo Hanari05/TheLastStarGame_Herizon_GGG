@@ -29,8 +29,12 @@ export const ASSETS = {
     outro: 'assets/videos/outro.mp4'
   },
   STORY_IMAGES: {
-    page4: 'assets/images/story/memory-home-v1.png',
-    page5: 'assets/images/story/memory-sea-v1.png'
+    page4: 'assets/images/story/memory-home-v2.png',
+    page5: 'assets/images/story/memory-sea-v2.png'
+  },
+  OUTRO: {
+    sky: 'assets/images/story/outro-sky-v1.png',
+    window: 'assets/images/story/outro-window-v1.png'
   },
   BACKGROUNDS: {
     map1: 'assets/images/backgrounds/map_1.png',
@@ -39,7 +43,7 @@ export const ASSETS = {
   },
   // Source-space ground boundary. Align with the foundation, not mid-screen.
   BACKGROUND_GROUND_Y: { map1: 3273, map3: 5873 },
-  BACKGROUND_GROUND_SCREEN_Y: { map1: 640 },
+  BACKGROUND_GROUND_SCREEN_Y: { map1: 640, map3: 640 },
   BLOCKS: {
     map1: 'assets/images/blocks/soil_block.png',
     map2: 'assets/images/blocks/cloud_block.png',

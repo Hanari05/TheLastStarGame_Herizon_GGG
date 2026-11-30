@@ -2,13 +2,21 @@
 <html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><base href="/"><title>Kiểm tra giao diện</title>
 <link rel="stylesheet" href="/css/style.css">
 <style>body{flex-direction:column;gap:12px;padding:8px;overflow:auto}nav{display:flex;gap:5px;flex-wrap:wrap;justify-content:center}nav button{padding:5px 9px;background:#25405b;color:white;border:1px solid #789;border-radius:5px;font-size:11px}:root{--available-height:calc(100dvh - 85px)}#game-container{flex-shrink:0}#status{font:11px system-ui;color:#cdd}</style>
-<nav id="cases"><button data-case="intro">Intro</button><button data-case="story">Truyện</button><button data-case="menu">Menu</button><button data-case="settings">Cài đặt</button><button data-case="win">Thắng</button><button data-case="lose">Thua</button><button data-case="map1">Map 1</button><button data-case="map2">Map 2</button><button data-case="map3">Map 3</button><button data-action="land">Thả chuẩn</button><button data-width="320">320 px</button><button data-width="450">450 px</button></nav><output id="status">Chỉ kiểm tra; không ghi tiến trình.</output>
+<nav id="cases"><button data-case="intro">Intro</button><button data-case="story">Truyện</button><button data-case="menu">Menu</button><button data-case="settings">Cài đặt</button><button data-case="memory1">Ký ức 1</button><button data-case="memory2">Ký ức 2</button><button data-case="win3">Kết map 3</button><button data-case="outro">Outro</button><button data-case="victory">Ký ức 3 / Kết</button><button data-case="win">Thắng</button><button data-case="lose">Thua</button><button data-case="map1">Map 1</button><button data-case="map2">Map 2</button><button data-case="map3">Map 3</button><button data-action="land">Thả chuẩn</button><button data-width="320">320 px</button><button data-width="450">450 px</button></nav><output id="status">Chỉ kiểm tra; không ghi tiến trình.</output>
 <script type="module">
 import { Game } from '/js/game.js';
 import { CONFIG } from '/js/config.js';
+import { ASSETS } from '/js/assets.js';
 const markup = new DOMParser().parseFromString(await (await fetch('/index.html')).text(), 'text/html');
 document.body.append(markup.getElementById('game-container'));
 const game = new Game(document.getElementById('gameCanvas'));
+let holdOutro = false;
+const update = game.update.bind(game);
+game.update = dt => { if (!(holdOutro && game.state === 'outro')) update(dt); };
+const holdButton = document.createElement('button');
+holdButton.textContent = 'Xem giữa nhịp';
+holdButton.dataset.action = 'hold-outro';
+document.getElementById('cases').append(holdButton);
 // This fixture uses a copy of the progress and disables persistence before any action.
 game.storage.data = structuredClone(game.storage.data);
 game.storage.save = () => true;
@@ -17,8 +25,22 @@ game.storage.data.unlockedLevels = [1,2,3];
 game.storage.data.introSeen = true;
 game.showIntro();
 game.hazards.update = () => {}; // Deterministic placement for visual animation checks.
+for (const [value,label] of [[0,'Gió lặng'],[-20,'← Nhẹ'],[-80,'← Vừa'],[-136,'← Mạnh'],[20,'→ Nhẹ'],[80,'→ Vừa'],[136,'→ Mạnh']]) {
+  const button=document.createElement('button');button.textContent=label;
+  button.addEventListener('click',()=>{
+    if(game.currentLevel!==2||game.state!=='playing')game.startLevel(2);
+    game.hazards.storm.wind=value;game.updateWindHUD();
+  });
+  document.getElementById('cases').append(button);
+}
 document.getElementById('cases').addEventListener('click', event => {
   const kind = event.target.dataset.case;
+  if(event.target.dataset.action==='hold-outro'&&game.state==='outro') {
+    const {index,time}=game.outro.phase;
+    game.outro.elapsed=game.outro.elapsed-time+game.outro.durations[index]*.5;
+    for(const src of Object.values(ASSETS.OUTRO))game.outro.loadedAt.set(src,0);
+    game.syncOutroUI();holdOutro=true;return;
+  }
   if (event.target.dataset.action === 'land' && game.state === 'playing') {
     const top = game.landedBlocks.at(-1);
     game.currentBlock.x = top.x + (top.width - game.currentBlock.width) / 2;
@@ -30,10 +52,14 @@ document.getElementById('cases').addEventListener('click', event => {
     return;
   }
   if (!kind) return;
+  holdOutro=false;
   game.showMainMenu();
   if(kind==='intro') game.showIntro();
   if(kind==='story') game.showOpeningStory();
   if(kind==='settings') { game.startLevel(1); game.openSettings(); }
+  if(/^memory[12]$/.test(kind)) { const level=Number(kind.at(-1)); game.startLevel(level); game.showMemory(level+1); }
+  if(kind==='victory') { game.startLevel(3); game.showVictoryScreen(); }
+  if(['outro','win3'].includes(kind)) { game.startLevel(3); game.floor=CONFIG.LEVELS[3].targetBlocks; game.score=300; game.stars.collectedCount=3; game.updateHUD(); game.handleLevelCompletion(); if(kind==='outro')game.ui.btnNext.click(); }
   if(/^map[123]$/.test(kind)) game.startLevel(Number(kind.at(-1)));
   if(kind==='win') { game.startLevel(1);game.floor=CONFIG.LEVELS[1].targetBlocks;game.score=150;game.stars.collectedCount=3;game.updateHUD();game.handleLevelCompletion(); }
   if(kind==='lose') { game.startLevel(1);game.lives=1;game.floor=6;game.score=40;game.handleMiss('Kiểm tra'); }

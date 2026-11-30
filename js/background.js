@@ -1,5 +1,6 @@
 import { CONFIG } from './config.js';
 import { ASSETS, assetLoader } from './assets.js';
+import { renderMoonSurface } from './moon-surface.js';
 
 export class ParallaxBackground {
   constructor() {
@@ -44,6 +45,7 @@ export class ParallaxBackground {
         ? groundScreenY - groundY * scale : CONFIG.CANVAS_HEIGHT - mapHeight;
       const mapY = Math.min(0, Math.max(CONFIG.CANVAS_HEIGHT - mapHeight, originY - camY));
       ctx.drawImage(mapAsset, (CONFIG.CANVAS_WIDTH - mapWidth) / 2, mapY, mapWidth, mapHeight);
+      if(level===3)renderMoonSurface(ctx,groundScreenY-camY);
       return;
     }
 
@@ -115,6 +117,7 @@ export class ParallaxBackground {
           ctx.fill();
         }
       }
+      renderMoonSurface(ctx,(ASSETS.BACKGROUND_GROUND_SCREEN_Y.map3 ?? 640)-camY);
     }
   }
 }

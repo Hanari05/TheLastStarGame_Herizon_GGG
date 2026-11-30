@@ -1,0 +1,17 @@
+{
+  "mode": "built-in image_gen",
+  "images": [
+    {
+      "file": "outro-sky-v1.png",
+      "reference": "memory-home-v2.png",
+      "prompt": "Use case illustration-story. Using the supplied existing The Last Star painting ONLY as reference for its tactile gouache/pastel/colored-pencil grain and cobalt/indigo/plum palette, create a NEW VERTICAL 9:16 background painting for an animated game outro. Camera high above a small Vietnamese city at night, with distant tiny rooftops and restrained warm amber window lights occupying only the bottom fifth. A curved coastline and a few tiny warm fishing-boat lights can be glimpsed far below. Upper four fifths expansive indigo/plum night sky with scattered small white and golden stars, soft lilac cloud wisps around the sides and low cloud layers above the city. Warm, tender, quiet storybook atmosphere. Leave a generous uninterrupted central vertical path through the sky for a separate animated golden star character to fly upward; the painting itself must contain NO star character, NO large close-up star, NO people or figures, NO house foreground, NO text, NO UI, NO border. Fine paper grain, uneven painterly edges, soft atmospheric perspective, not photorealistic, not smooth vector or 3D. All sky stars remain small points of light, no giant moon. A dark sky that can still be seen clearly above artificial city lights. Full bleed opaque portrait scene.",
+      "sha256": "8616b174697407d07234ff8a9605e7a62eac14ed00c3954a9a2041fe4c8f711b"
+    },
+    {
+      "file": "outro-window-v1.png",
+      "reference": "memory-home-v2.png",
+      "prompt": "Use case illustration-story. New final frame for The Last Star's animated ending, VERTICAL portrait 9:16. Match the supplied painting's tactile gouache and waxy colored pencil grain, cobalt-indigo/plum sky, lilac clouds, moss green outskirts and very restrained warm amber light. View from just inside a quiet darkened home, looking through a large open wooden window at the night sky over a distant little Vietnamese city/coastal village. At the lower LEFT corner, a SMALL child is seen entirely from behind, a dark simple silhouette leaning forearms on the sill, head tilted UP toward one small distinctive warm golden four-point star high near the upper middle/right of the open view. Face completely invisible: no eyes, mouth, nose, detailed facial features. The child occupies at most one fifth of image height, the vast star-filled sky is the focus. Window frame at image edges, subtle warm interior rim light on child's shoulders, tiny rooftops with low lights along bottom, deep blue space through the upper two thirds. Soft tender feeling of somebody still looking up. The four-point sky star is a SMALL distant point of light, not a character, not a face and not the moon. No separate big star hero, no lettering, captions, UI, border or watermark. Full-bleed painting, not photorealistic, not 3D, not smooth vector.",
+      "sha256": "eae3a9825c905eb9e14c20f1c69d7f7e54f74564b0c2482bce1b37a3316ab550"
+    }
+  ]
+}

@@ -8,6 +8,9 @@ export class SoundManager {
     this.ctx = null;
     this.masterGain = null;
     this.musicBus = null;
+    this.sfxBus = null;
+    this.musicVolume = 1;
+    this.sfxVolume = 1;
     this.volume = 1;
     this.isMuted = false;
     this.unlocked = false;
@@ -27,6 +30,14 @@ export class SoundManager {
   }
 
   setMuted(value) { this.isMuted = value === true; this.updateVolume(); }
+  setMusicVolume(value) {
+    if (Number.isFinite(value)) this.musicVolume = Math.max(0,Math.min(1,value));
+    if (this.musicBus) this.ramp(this.musicBus.gain,this.musicVolume*this.musicLevel,.035);
+  }
+  setSfxVolume(value) {
+    if (Number.isFinite(value)) this.sfxVolume = Math.max(0,Math.min(1,value));
+    if (this.sfxBus) this.ramp(this.sfxBus.gain,this.sfxVolume,.035);
+  }
   setVolume(value) {
     if (Number.isFinite(value)) this.volume = Math.max(0, Math.min(1, value));
     this.updateVolume();
@@ -50,8 +61,11 @@ export class SoundManager {
         this.ctx = new AudioCtx({ sampleRate: 32000 });
         this.masterGain = this.ctx.createGain();
         this.musicBus = this.ctx.createGain();
-        this.musicBus.gain.value = this.musicLevel;
+        this.sfxBus = this.ctx.createGain();
+        this.musicBus.gain.value = this.musicVolume*this.musicLevel;
+        this.sfxBus.gain.value = this.sfxVolume;
         this.musicBus.connect(this.masterGain);
+        this.sfxBus.connect(this.masterGain);
         this.masterGain.connect(this.ctx.destination);
         this.masterGain.gain.value = this.isMuted ? 0 : this.volume;
       }
@@ -72,7 +86,7 @@ export class SoundManager {
 
   setMusicLevel(level) {
     this.musicLevel = level;
-    if (this.musicBus) this.ramp(this.musicBus.gain, level, .35);
+    if (this.musicBus) this.ramp(this.musicBus.gain, this.musicVolume*level, .35);
   }
 
   setMusic(key) {
@@ -200,7 +214,7 @@ export class SoundManager {
   }
 
   async play(type) {
-    if (this.isMuted || this.hidden) return;
+    if (this.isMuted || this.hidden || this.sfxVolume === 0) return;
     this.unlock();
     if (!this.ctx) return;
     const request = this.musicRequest;
@@ -210,12 +224,12 @@ export class SoundManager {
       try {
         const buffer = await this.load(this.sounds[type]);
         // Never play a late cue after leaving the scene or toggling mute.
-        if (this.isMuted || this.hidden || request !== this.musicRequest || generation !== this.effectGeneration || this.ctx.currentTime - requestedAt > .5) return;
+        if (this.isMuted || this.hidden || this.sfxVolume === 0 || request !== this.musicRequest || generation !== this.effectGeneration || this.ctx.currentTime - requestedAt > .5) return;
         const source = this.ctx.createBufferSource();
         const gain = this.ctx.createGain();
         source.buffer = buffer;
         gain.gain.value = ['win', 'lose'].includes(type) ? .65 : .55;
-        source.connect(gain); gain.connect(this.masterGain);
+        source.connect(gain); gain.connect(this.sfxBus);
         const voice = { source, gain, effect: true };
         this.voices.add(voice);
         source.onended = () => { source.disconnect(); gain.disconnect(); this.voices.delete(voice); };
@@ -238,17 +252,19 @@ export class SoundManager {
   }
 
   synthesize(type) {
-    const tones = {drop:[400,200,.08,.15,'sine'],land:[320,120,.1,.25,'triangle'],star:[587,880,.3,.2,'sine'],miss:[160,70,.18,.15,'triangle'],win:[523,1046,.4,.2,'sine'],lose:[220,110,.4,.2,'triangle']};
-    if (!tones[type] || this.isMuted || this.hidden) return;
+    const tones = {meteorWarning:[420,560,.12,.035,'sine'],meteorImpact:[140,60,.22,.08,'triangle'],seagull:[760,510,.1,.07,'triangle'],whirlwind:[300,520,.18,.045,'sine'],click:[660,880,.065,.09,'sine'],drop:[400,200,.08,.15,'sine'],land:[320,120,.1,.25,'triangle'],star:[587,880,.3,.2,'sine'],miss:[160,70,.18,.15,'triangle'],win:[523,1046,.4,.2,'sine'],lose:[220,110,.4,.2,'triangle']};
+    if (!tones[type] || this.isMuted || this.hidden || this.sfxVolume === 0) return;
     const [from,to,duration,level,shape] = tones[type];
     const now = this.ctx.currentTime;
     const osc = this.ctx.createOscillator(), gain = this.ctx.createGain();
     osc.type = shape;
     osc.frequency.setValueAtTime(from,now);
     osc.frequency.exponentialRampToValueAtTime(to,now+duration);
-    gain.gain.setValueAtTime(level,now);
+    const soft = ['click','seagull','whirlwind','meteorWarning','meteorImpact'].includes(type);
+    gain.gain.setValueAtTime(soft ? 0 : level,now);
+    if (soft) gain.gain.linearRampToValueAtTime(level,now+(type === 'click' ? .006 : .012));
     gain.gain.linearRampToValueAtTime(0,now+duration);
-    osc.connect(gain); gain.connect(this.masterGain);
+    osc.connect(gain); gain.connect(this.sfxBus);
     osc.onended = () => { osc.disconnect(); gain.disconnect(); };
     osc.start(now); osc.stop(now+duration);
   }
