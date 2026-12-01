@@ -94,7 +94,9 @@ export class Block {
     this.x += dx;
   }
 
-  clipToLanding(target, previous, previousTargetX = target.x) {
+  clipToLanding(target, previous, previousTargetX = target.x, contact = null) {
+    // Moving hazards must stop their sweep at the same point in the frame.
+    if (contact) contact.time = 1;
     const nextX = this.x, nextY = this.y;
     if (nextY < this.getLandingY(target)) return false;
     // Wind/birds can move X during the same frame as the downward crossing.
@@ -110,6 +112,7 @@ export class Block {
       if (y >= this.getLandingY(movingTarget)) after = t;
       else before = t;
     }
+    if (contact) contact.time = after;
     this.x = previous.x + (nextX - previous.x) * after;
     // Once contact occurs, carry the block with the support for the rest of
     // this frame. Scoring and the rendered surface use the same relative X.

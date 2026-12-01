@@ -23,10 +23,9 @@ export class MeteorImpactSystem {
     this.age+=dt;this.shakeRemaining=Math.max(0,this.shakeRemaining-dt);
     if(floor<spec.startFloor) return events;
     if(this.untilNext===null)this.untilNext=spec.minInterval+Math.random()*(spec.maxInterval-spec.minInterval);
-    this.untilNext-=dt;
+    if(this.phase==='idle')this.untilNext-=dt;
     if(this.phase==='idle'&&this.untilNext<=0) {
       this.phase='warning';this.phaseTime=0;this.side=Math.random()<.5?-1:1;
-      this.untilNext=spec.minInterval+Math.random()*(spec.maxInterval-spec.minInterval);
       events.push('meteorWarning');
     } else if(this.phase==='warning') {
       this.phaseTime+=dt;
@@ -42,7 +41,11 @@ export class MeteorImpactSystem {
       }
     } else if(this.phase==='shock') {
       this.phaseTime+=dt;
-      if(this.shakeRemaining<=0){this.phase='idle';this.phaseTime=0;}
+      if(this.shakeRemaining<=0){
+        this.phase='idle';this.phaseTime=0;
+        // A full calm interval starts after the shock has completely settled.
+        this.untilNext=spec.minInterval+Math.random()*(spec.maxInterval-spec.minInterval);
+      }
     }
     return events;
   }

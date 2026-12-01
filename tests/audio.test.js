@@ -220,6 +220,45 @@ test('meteor warning/impact sounds are short, use Sound and are silent at zero',
   await sound.play('meteorWarning');await sound.play('meteorImpact');assert.equal(sound.ctx.sources.length,count);
 });
 
+test('advance wind and seagull warnings use quiet Sound cues once and respect Sound zero',async t=>{
+  const {sound}=setup(t);sound.setMusicVolume(0);sound.setSfxVolume(.4);
+  for(const cue of ['windWarning','seagullWarning']) {
+    await sound.play(cue);const source=sound.ctx.sources.at(-1);
+    assert.equal(source.connections[0].connections[0],sound.sfxBus);assert.ok(source.stopTime<=.15);
+    assert.ok(source.connections[0].gain.events[0][1]<=.04);
+  }
+  const count=sound.ctx.sources.length;sound.setSfxVolume(0);
+  await sound.play('windWarning');await sound.play('seagullWarning');assert.equal(sound.ctx.sources.length,count);
+});
+
+for(const transition of ['sound-volume','tab-visibility','master-mute'])for(const loadFails of [false,true])
+test(`pending SFX is cancelled across ${transition} even after restoring it and ${loadFails?'failed':'successful'} loading`,async t=>{
+  const {sound}=setup(t);sound.setMusic('map1');sound.unlock();await flush();
+  const music=sound.currentMusic.source,before=sound.ctx.sources.length;
+  let resolve,reject;
+  const loading=new Promise((done,fail)=>{resolve=done;reject=fail;});
+  sound.load=()=>loading;
+  const stale=sound.play('drop');
+  if(transition==='sound-volume'){sound.setSfxVolume(0);sound.setSfxVolume(.7);}
+  if(transition==='tab-visibility'){sound.setHidden(true);sound.setHidden(false);}
+  if(transition==='master-mute'){sound.setMuted(true);sound.setMuted(false);}
+  if(loadFails)reject(new Error('Simulated network failure'));else resolve({duration:.1});
+  await stale;
+  assert.equal(sound.ctx.sources.length,before,'Old SFX must not restart or fall back to a synthesized cue');
+  assert.equal(sound.currentMusic.source,music);
+  sound.load=()=>Promise.resolve({duration:.1});await sound.play('drop');
+  assert.equal(sound.ctx.sources.length,before+1,'A newly requested effect must still work');
+});
+
+test('hiding a tab immediately stops active SFX while retaining the current music voice',async t=>{
+  const {sound}=setup(t);sound.setMusic('map1');sound.unlock();await flush();
+  await sound.play('star');const effect=sound.ctx.sources.at(-1),music=sound.currentMusic.source;
+  sound.ctx.currentTime=5;sound.setHidden(true);
+  assert.equal(effect.stopTime,5);assert.equal(music.stopTime,undefined);
+  sound.setHidden(false);assert.equal(sound.currentMusic.source,music);
+  assert.equal(sound.ctx.state,'running');
+});
+
 test('scene cleanup also fades and releases synthesized SFX nodes',async t=>{
   const {sound}=setup(t);sound.setMusic('map1');sound.unlock();await flush();
   await sound.play('star');const source=sound.ctx.sources.at(-1),voice=[...sound.voices].find(v=>v.source===source);

@@ -156,7 +156,7 @@ test('large meteor phases freeze in settings, sway the support and reset on repl
   game.hazards.impacts.untilNext=.01;game.update(.02);assert.equal(game.hazards.impacts.phase,'warning');
   game.openSettings();const remaining=game.hazards.impacts.untilNext;
   game.update(10);assert.equal(game.hazards.impacts.untilNext,remaining);assert.equal(game.hazards.impacts.phaseTime,0);
-  game.closeSettings();game.update(1.01);game.update(.81);game.update(.1);
+  game.closeSettings();game.update(1.81);game.update(1.01);game.update(.1);
   assert.ok(game.hazards.impacts.intensity>0);assert.ok(game.currentBlock.disturbance>0);
   assert.equal(game.hazards.impacts.impactCount,1);assert.notEqual(game.towerShift,0);
   const positions=game.landedBlocks.map(block=>[block.x,block.y]);game.render();
@@ -166,6 +166,20 @@ test('large meteor phases freeze in settings, sway the support and reset on repl
   game.startLevel(3);assert.equal(game.hazards.impacts.phase,'idle');assert.equal(game.currentBlock.disturbance,0);
   assert.equal(game.towerShift,0);assert.equal(game.hazards.impacts.impactCount,0);assert.equal(game.landedBlocks[0].x,150);
   game.startLevel(1);game.floor=10;game.update(10);assert.equal(game.hazards.impacts.phase,'idle');
+});
+
+test('map 2 advance warnings freeze in settings, resume without extra cues and reset on replay',t=>{
+  t.mock.method(Math,'random',()=>.01);
+  const game=create(),cues=[];game.storage.unlockLevel(2);game.startLevel(2);
+  t.mock.method(soundManager,'play',cue=>{cues.push(cue);});
+  game.hazards.seagullTimer=0;Object.assign(game.hazards.storm,{wind:80,windTarget:80,windTimer:0});
+  game.update(.01);assert.deepEqual(cues,['seagullWarning','windWarning']);
+  const snapshot=()=>({bird:game.hazards.seagullWarning?.remaining,wind:game.hazards.storm.pendingWind?.remaining,force:game.hazards.storm.wind});
+  const before=snapshot();game.openSettings();game.update(10);assert.deepEqual(snapshot(),before);
+  game.closeSettings();game.update(.3);assert.ok(snapshot().bird<before.bird);assert.ok(snapshot().wind<before.wind);
+  assert.deepEqual(cues,['seagullWarning','windWarning']);
+  game.startLevel(2);assert.equal(game.hazards.seagullWarning,null);assert.equal(game.hazards.storm.pendingWind,null);
+  assert.equal(game.hazards.storm.wind,0);assert.equal(game.hazards.seagullTimer,3);
 });
 
 test('meteor sway moves every tower contact and the character together, stays bounded and settles without drift', () => {

@@ -749,9 +749,9 @@ export class Game {
     hint.classList[[2,3].includes(this.currentLevel) && this.hazardHintTime > 0 ? 'remove' : 'add']('hidden');
     const copy = this.currentLevel === 3
       ? (this.floor>=CONFIG.METEOR_IMPACT.startFloor
-        ? 'Mỗi sao băng làm tháp và dây rung mạnh hơn.\nChờ rung dịu rồi canh thả khối!'
+        ? 'Sao băng báo trước khi rơi; rung tăng từ từ.\nChờ tháp dịu rồi canh thả khối!'
         : 'Lực hút thiên thể kéo khối về tâm.\nTừ tầng 6, chú ý sao băng gây rung dây!')
-      : 'Hải âu đẩy khối · Gió làm lệch đường rơi.\nChú ý hướng gió trước khi thả khối!';
+      : 'Xem cảnh báo hướng gió và hải âu sắp tới.\nChờ chúng đi qua rồi canh thả khối!';
     if (hint.textContent !== copy) hint.textContent = copy;
   }
 

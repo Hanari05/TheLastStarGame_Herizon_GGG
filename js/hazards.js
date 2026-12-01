@@ -2,6 +2,13 @@ import { CONFIG } from './config.js';
 import { MeteorImpactSystem } from './meteor-impact.js';
 import { sweepsMovingBounds } from './collision.js';
 
+function drawWarningBanner(ctx, text, y, color) {
+  ctx.save();ctx.fillStyle='#151c38ed';ctx.strokeStyle=color;ctx.lineWidth=1;
+  ctx.beginPath();ctx.roundRect(75,y,300,28,9);ctx.fill();ctx.stroke();
+  ctx.fillStyle=color;ctx.font='bold 11px sans-serif';ctx.textAlign='center';
+  ctx.fillText(text,225,y+18);ctx.restore();
+}
+
 // Feedback is visual only; it never changes a collider or applies an extra force.
 function drawDirectionCue(ctx, x, y, direction, label, color, alpha) {
   const centerX = Math.max(82, Math.min(CONFIG.CANVAS_WIDTH - 82, x));
@@ -163,7 +170,8 @@ export class StormSystem {
   constructor() {
     this.wind = 0;
     this.windTarget = 0;
-    this.windTimer = 0;
+    this.windTimer = 2;
+    this.pendingWind = null;
     this.breezeTime = 0;this.breezeCooldown=2.4;this.breezeAge=0;
   }
 
@@ -179,19 +187,45 @@ export class StormSystem {
   }
 
   update(dt, block) {
+    const events=[];
     this.breezeAge+=dt;this.breezeCooldown-=dt;this.breezeTime=Math.max(0,this.breezeTime-dt);
-    this.windTimer -= dt;
-    if (this.windTimer <= 0) {
-      this.windTimer = 2.5 + Math.random() * 2;
-      this.windTarget = (Math.random() * 2 - 1) * CONFIG.MAX_WIND_FORCE;
+    if(this.pendingWind) {
+      this.pendingWind.remaining=Math.max(0,this.pendingWind.remaining-dt);
+      // Let a released block finish its short fall before changing the wind.
+      if(this.pendingWind.remaining===0&&!block?.isFalling()) {
+        this.windTarget=this.pendingWind.target;this.pendingWind=null;
+        this.windTimer=CONFIG.WIND_MIN_INTERVAL+Math.random()*(CONFIG.WIND_MAX_INTERVAL-CONFIG.WIND_MIN_INTERVAL);
+      }
+    } else {
+      this.windTimer-=dt;
+      if(this.windTimer<=0) {
+        const target=(Math.random()*2-1)*CONFIG.MAX_WIND_FORCE;
+        const changesDirection=this.wind*target<0;
+        const noticeable=Math.abs(target)>=CONFIG.MAX_WIND_FORCE/3&&Math.abs(target-this.wind)>=CONFIG.MAX_WIND_FORCE/3;
+        if(changesDirection||noticeable) {
+          this.pendingWind={target,remaining:CONFIG.WIND_WARNING_DURATION};
+          events.push('windWarning');
+        } else {
+          this.windTarget=target;
+          this.windTimer=CONFIG.WIND_MIN_INTERVAL+Math.random()*(CONFIG.WIND_MAX_INTERVAL-CONFIG.WIND_MIN_INTERVAL);
+        }
+      }
     }
-    this.wind += (this.windTarget - this.wind) * (dt * 1.5);
+    if(!block?.isFalling())this.wind+=(this.windTarget-this.wind)*(1-Math.exp(-dt*1.5));
     if(Math.abs(this.wind)<CONFIG.MAX_WIND_FORCE/3)this.breezeTime=0;
     else if(this.breezeCooldown<=0){this.breezeTime=1.05;this.breezeCooldown=5.5+Math.abs(this.wind)/CONFIG.MAX_WIND_FORCE*2;}
 
     if (block?.isFalling()) {
       block.applyDrift(this.wind * dt);
     }
+    return events;
+  }
+
+  renderWarning(ctx) {
+    if(!this.pendingWind)return;
+    const target=this.pendingWind.target,ratio=Math.abs(target)/CONFIG.MAX_WIND_FORCE;
+    const strength=ratio<1/3?'NHẸ':ratio<2/3?'VỪA':'MẠNH';
+    drawWarningBanner(ctx,`GIÓ SẮP ĐỔI ${target<0?'←':'→'} GIÓ ${strength}`,260,'#c7f2ff');
   }
 
   render(ctx) {
@@ -254,7 +288,8 @@ export class HazardManager {
     this.whirlwinds = [];
     this.storm = new StormSystem();
     this.meteors = new MeteorShower();
-    this.seagullTimer = 0;
+    this.seagullTimer = CONFIG.SEAGULL_FIRST_DELAY;
+    this.seagullWarning = null;
     this.feedbacks = [];
     this.impacts = new MeteorImpactSystem();
   }
@@ -262,7 +297,8 @@ export class HazardManager {
   reset() {
     this.seagulls = [];
     this.whirlwinds = [];
-    this.seagullTimer = 0;
+    this.seagullTimer = CONFIG.SEAGULL_FIRST_DELAY;
+    this.seagullWarning = null;
     this.feedbacks = [];
     this.storm = new StormSystem();
     this.meteors = new MeteorShower();
@@ -282,27 +318,48 @@ export class HazardManager {
     if (level === 1) return events;
 
     if (level === 2) {
-      this.seagullTimer -= dt;
-      if (this.seagullTimer <= 0) {
-        this.seagullTimer = CONFIG.SEAGULL_SPAWN_INTERVAL + Math.random() * 1.5;
-        const dir = Math.random() > 0.5 ? 1 : -1;
-        const spawnY = topBlockY - 80 - Math.random() * 60;
-        this.seagulls.push(new Seagull(spawnY, dir));
+      if(this.seagullWarning) {
+        this.seagullWarning.remaining=Math.max(0,this.seagullWarning.remaining-dt);
+        if(this.seagullWarning.remaining===0) {
+          this.seagulls.push(this.seagullWarning.bird);this.seagullWarning=null;
+          this.seagullTimer=CONFIG.SEAGULL_SPAWN_INTERVAL+Math.random()*1.5;
+        }
+      } else {
+        this.seagullTimer-=dt;
+        if(this.seagullTimer<=0) {
+          const dir=Math.random()>.5?1:-1;
+          const bird=new Seagull(topBlockY-80-Math.random()*60,dir);
+          this.seagullWarning={bird,remaining:CONFIG.SEAGULL_WARNING_DURATION};
+          events.push('seagullWarning');
+        }
       }
+
+      const previousBlock=currentBlock?.isFalling()?{x:currentBlock.x,y:currentBlock.y}:null;
+      events.push(...this.storm.update(dt, currentBlock));
+      // Predict the same wind-driven fall used by Game.update, without moving
+      // the real block vertically twice. Clip both actors at the landing time.
+      const projectedBlock=previousBlock?Object.assign(Object.create(currentBlock),{
+        x:currentBlock.x,y:currentBlock.y+currentBlock.dropSpeed*dt
+      }):null;
+      const contact={time:1};
+      if(projectedBlock&&support)projectedBlock.clipToLanding(support,previousBlock,support.x,contact);
 
       for (let i = this.seagulls.length - 1; i >= 0; i--) {
         const bird = this.seagulls[i];
         const previousBounds=bird.bounds;
         bird.update(dt);
 
-        if (currentBlock && !bird.hasCollided && currentBlock.isFalling()) {
-          const nextY=Math.min(currentBlock.y+currentBlock.dropSpeed*dt,
-            support?currentBlock.getLandingY(support):Infinity);
-          if (sweepsMovingBounds({x:currentBlock.x,y:nextY,width:currentBlock.width,height:currentBlock.height},
-            currentBlock,bird.bounds,previousBounds)) {
+        if (projectedBlock && !bird.hasCollided) {
+          const bounds=bird.bounds;
+          const collisionBounds={};
+          for(const edge of ['left','right','top','bottom']) {
+            collisionBounds[edge]=previousBounds[edge]+(bounds[edge]-previousBounds[edge])*contact.time;
+          }
+          if (sweepsMovingBounds(projectedBlock,previousBlock,collisionBounds,previousBounds)) {
             bird.hasCollided = true;
             const deflectDir = bird.direction;
             currentBlock.applyDrift(deflectDir * CONFIG.SEAGULL_DEFLECTION);
+            projectedBlock.x+=deflectDir * CONFIG.SEAGULL_DEFLECTION;
             this.feedbacks.push({x:currentBlock.x+currentBlock.width/2,
               y:currentBlock.y+currentBlock.height/2,direction:deflectDir,life:.6});
             if (this.feedbacks.length > 6) this.feedbacks.shift();
@@ -315,7 +372,6 @@ export class HazardManager {
         }
       }
 
-      this.storm.update(dt, currentBlock);
     }
 
     if (level === 3) {
@@ -352,6 +408,16 @@ export class HazardManager {
       return;
     }
     if (level !== 2) return;
+    this.storm.renderWarning(ctx);
+    if(this.seagullWarning) {
+      const bird=this.seagullWarning.bird;
+      drawWarningBanner(ctx,`HẢI ÂU SẮP BAY QUA ${bird.direction<0?'←':'→'}`,296,'#ffe7a6');
+      const x=bird.direction>0?24:CONFIG.CANVAS_WIDTH-24;
+      const y=Math.max(290,Math.min(CONFIG.CANVAS_HEIGHT-40,bird.y-camera.y));
+      ctx.save();ctx.strokeStyle='#ffe7a6';ctx.lineWidth=2.5;
+      ctx.beginPath();ctx.moveTo(x-bird.direction*10,y-7);ctx.lineTo(x+bird.direction*2,y);
+      ctx.lineTo(x-bird.direction*10,y+7);ctx.stroke();ctx.restore();
+    }
     // Keep the small bird readable while it overlaps the block it just pushed.
     for (const bird of this.seagulls) bird.render(ctx,camera);
     for (const effect of this.feedbacks) {

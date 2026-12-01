@@ -9,11 +9,13 @@ import {Game} from '/js/game.js';
 import {Seagull} from '/js/hazards.js';
 import {soundManager,ASSETS} from '/js/assets.js';
 import {Block} from '/js/block.js';
+import {CONFIG} from '/js/config.js';
 const markup=new DOMParser().parseFromString(await(await fetch('/index.html')).text(),'text/html');
 document.body.append(markup.getElementById('game-container'));
 const game=new Game(document.getElementById('gameCanvas'));
 game.storage.data=structuredClone(game.storage.data);game.storage.save=()=>true;game.settings.save=()=>true;
 game.storage.data.unlockedLevels=[1,2,3];
+const warningButton=document.createElement('button');warningButton.dataset.demo='warnings';warningButton.textContent='Map 2: cảnh báo gió + hải âu';document.querySelector('nav').append(warningButton);
 const update=game.update.bind(game);let preview=false,scenario='live',delta=0,cues=[];
 game.update=dt=>{if(!preview)update(dt);};
 function demo(kind){
@@ -21,6 +23,14 @@ function demo(kind){
   scenario=kind;preview=!kind.startsWith('live');game.startLevel(level);game.ui.feedback.classList.remove('show');
   delta=0;cues=[];
   if(!preview)return;
+  if(kind==='warnings') {
+    game.hazards.seagullTimer=0;
+    Object.assign(game.hazards.storm,{wind:80,windTarget:80,windTimer:0});
+    const random=Math.random;Math.random=()=>.01;
+    try { cues=game.hazards.update(.01,2,game.currentBlock,game.landedBlocks.at(-1).y); }
+    finally { Math.random=random; }
+    game.updateWindHUD();for(const cue of cues)soundManager.play(cue);return;
+  }
   if(kind.startsWith('meteor')) {
     const src=ASSETS.BLOCKS.map3;
     for(let i=0;i<6;i++) {
@@ -32,9 +42,9 @@ function demo(kind){
     game.hazards.update(0,3,game.currentBlock,top.y,0,game.camera.y);
     const impact=game.hazards.impacts;impact.untilNext=0;
     cues.push(...impact.update(.01,6,top.y,game.camera.y));
-    if(kind!=='meteor-warning')cues.push(...impact.update(1.01,6,top.y,game.camera.y));
+    if(kind!=='meteor-warning')cues.push(...impact.update(CONFIG.METEOR_IMPACT.warningDuration+.01,6,top.y,game.camera.y));
     if(kind==='meteor-falling')impact.update(.4,6,top.y,game.camera.y);
-    if(kind==='meteor-shock'){cues.push(...impact.update(.81,6,top.y,game.camera.y));impact.update(.2,6,top.y,game.camera.y);}
+    if(kind==='meteor-shock'){cues.push(...impact.update(CONFIG.METEOR_IMPACT.fallDuration+.01,6,top.y,game.camera.y));impact.update(.2,6,top.y,game.camera.y);game.applyTowerSway();}
     game.currentBlock.disturbance=impact.intensity;
     for(const cue of cues)soundManager.play(cue);
     return;

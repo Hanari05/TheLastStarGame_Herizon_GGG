@@ -144,6 +144,37 @@ test('fast falls cannot tunnel through a bird, and birds below the landing surfa
   hazards.update(.1,2,block,support.y,0,0,support);assert.equal(buried.hasCollided,false);
 });
 
+for(const fps of [10,30,60,144]) test(`birds use the block's complete wind-driven path without missed or ghost hits at ${fps} FPS`,()=>{
+  const dt=1/fps,dx=160*dt,dy=CONFIG.DROP_SPEED*dt;
+  for(const side of [-1,1])for(const hit of [false,true]) {
+    const hazards=new HazardManager(),block=new Block(225,0,120,40,'blue');
+    hazards.seagullTimer=10;hazards.storm.windTimer=10;
+    const wind=(hit?side:-side)*160;
+    hazards.storm.wind=wind;hazards.storm.windTarget=wind;
+    block.x=170;block.y=300;block.drop();
+    const bird=new Seagull(hit?300+.8*dy-9:340+.8*dy+9,-side);bird.speed=0;
+    bird.x=side>0?(hit?290+.75*dx+18:290-.2*dx+18):(hit?170-.75*dx-18:170+.2*dx-18);
+    hazards.seagulls=[bird];
+    const events=hazards.update(dt,2,block,600);
+    assert.equal(bird.hasCollided,hit,`side ${side}, expected hit ${hit}`);
+    assert.deepEqual(events,hit?['seagull']:[]);
+    assert.ok(Math.abs(block.x-(170+wind*dt+(hit?-side*CONFIG.SEAGULL_DEFLECTION:0)))<1e-8);
+  }
+});
+
+test('birds crossing after landing cannot hit a block that already reached its support',()=>{
+  for(const [birdX,hit] of [[323,false],[312,true]]) {
+    const hazards=new HazardManager(),block=new Block(225,0,120,40,'blue');
+    const support=new Block(150,380,150,40,'blue',true);
+    hazards.seagullTimer=10;hazards.storm.windTimer=10;
+    hazards.storm.wind=40;hazards.storm.windTarget=40;
+    block.x=170;block.y=300;block.drop();
+    const bird=new Seagull(365,-1);bird.x=birdX;bird.speed=-200;hazards.seagulls=[bird];
+    assert.deepEqual(hazards.update(.1,2,block,support.y,0,0,support),hit?['seagull']:[]);
+    assert.equal(bird.hasCollided,hit);
+  }
+});
+
 test('wind streaks are sparse and only appear at medium/strong wind without changing drift', () => {
   const wind=new StormSystem();wind.wind=20;wind.windTarget=20;wind.windTimer=10;wind.breezeCooldown=0;
   wind.update(.1,null);assert.equal(wind.breezeTime,0);
@@ -155,20 +186,67 @@ test('wind streaks are sparse and only appear at medium/strong wind without chan
   wind.wind=0;wind.windTarget=0;wind.breezeTime=.5;wind.update(.1,null);assert.equal(wind.breezeTime,0);
 });
 
-test('large meteors unlock at floor six, warn before impact and use a bounded five-to-ten-second interval', t => {
+for(const fps of [30,60,144]) test(`wind changes are warned once for 1.2 seconds and never reverse a block mid-fall at ${fps} FPS`,t=>{
+  t.mock.method(Math,'random',()=>.999);
+  const wind=new StormSystem(),block=new Block(225,0,120,40,'blue');
+  Object.assign(wind,{wind:-80,windTarget:-80,windTimer:0});
+  assert.deepEqual(wind.update(0,block),['windWarning']);
+  assert.ok(wind.pendingWind.target>150);assert.equal(wind.wind,-80);
+  env.calls.length=0;wind.renderWarning(env.ctx);
+  assert.ok(env.calls.some(call=>call[0]==='fillText'&&call[1]==='GIÓ SẮP ĐỔI → GIÓ MẠNH'));
+  for(let n=0;n<Math.floor(1.2*fps)-1;n++) {
+    assert.deepEqual(wind.update(1/fps,block),[]);assert.equal(wind.wind,-80);
+    assert.ok(wind.pendingWind.remaining>0);
+  }
+  block.drop();const x=block.x;
+  assert.deepEqual(wind.update(.2,block),[]);assert.equal(wind.pendingWind.remaining,0);
+  assert.equal(wind.wind,-80);assert.equal(wind.windTarget,-80);assert.ok(Math.abs(block.x-x+16)<1e-9);
+  wind.update(.1,block);assert.equal(wind.wind,-80);
+  block.state='SWINGING';assert.deepEqual(wind.update(.05,block),[]);
+  assert.equal(wind.pendingWind,null);assert.ok(wind.windTarget>150);assert.ok(wind.wind>-80);
+  assert.ok(wind.windTimer>=4&&wind.windTimer<=6);
+});
+
+for(const fps of [30,60,144]) test(`seagulls are announced at the correct edge before spawning at ${fps} FPS`,t=>{
+  for(const random of [.001,.999]) {
+    t.mock.method(Math,'random',()=>random);
+    const hazards=new HazardManager(),block=new Block(225,0,120,40,'blue');
+    hazards.setupLevel(2,600);assert.equal(hazards.seagullTimer,3);
+    hazards.seagullTimer=0;hazards.storm.windTimer=10;
+    assert.deepEqual(hazards.update(0,2,block,600),['seagullWarning']);
+    const planned=hazards.seagullWarning.bird;
+    assert.equal(hazards.seagulls.length,0);assert.equal(planned.direction,random<.5?-1:1);
+    env.calls.length=0;hazards.renderFeedback(env.ctx,{y:0,isVisible:()=>true},2);
+    assert.ok(env.calls.some(call=>call[0]==='fillText'&&call[1]===`HẢI ÂU SẮP BAY QUA ${planned.direction<0?'←':'→'}`));
+    for(let n=0;n<Math.floor(1.2*fps)-1;n++) {
+      assert.deepEqual(hazards.update(1/fps,2,block,600),[]);assert.equal(hazards.seagulls.length,0);
+    }
+    assert.deepEqual(hazards.update(.05,2,block,600),[]);
+    assert.equal(hazards.seagullWarning,null);assert.equal(hazards.seagulls.length,1);
+    assert.equal(hazards.seagulls[0],planned);assert.equal(planned.hasCollided,false);
+    assert.ok(hazards.seagullTimer>=5&&hazards.seagullTimer<=6.5);
+    hazards.reset();assert.equal(hazards.seagullWarning,null);assert.equal(hazards.storm.pendingWind,null);
+  }
+});
+
+test('large meteors unlock at floor six and leave eight to twelve calm seconds between shocks', t => {
   t.mock.method(Math,'random',()=>0);
   const impact=new MeteorImpactSystem();
   assert.deepEqual(impact.update(100,5,500),[]);assert.equal(impact.untilNext,null);
-  assert.deepEqual(impact.update(0,6,500),[]);assert.equal(impact.untilNext,5);
-  assert.deepEqual(impact.update(5.01,6,500),['meteorWarning']);assert.equal(impact.phase,'warning');
-  assert.equal(impact.intensity,0);assert.equal(impact.untilNext,5);
-  assert.deepEqual(impact.update(1.01,6,500,-200),[]);assert.equal(impact.phase,'falling');
+  assert.deepEqual(impact.update(0,6,500),[]);assert.equal(impact.untilNext,8);
+  assert.deepEqual(impact.update(8.01,6,500),['meteorWarning']);assert.equal(impact.phase,'warning');
+  assert.equal(impact.intensity,0);
+  assert.deepEqual(impact.update(1.79,6,500,-200),[]);assert.equal(impact.phase,'warning');
+  assert.deepEqual(impact.update(.02,6,500,-200),[]);assert.equal(impact.phase,'falling');
   assert.equal(impact.startY,-260);
-  assert.deepEqual(impact.update(.81,6,500,-200),['meteorImpact']);assert.equal(impact.phase,'shock');
+  assert.deepEqual(impact.update(1.01,6,500,-200),['meteorImpact']);assert.equal(impact.phase,'shock');
   assert.deepEqual(impact.update(.1,6,500),[]);assert.ok(impact.intensity>0&&impact.intensity<=1);
   impact.update(2.5,6,500);assert.equal(impact.intensity,0);assert.equal(impact.phase,'idle');
+  assert.equal(impact.untilNext,8);
+  impact.update(7.9,6,500);assert.equal(impact.phase,'idle');
+  assert.deepEqual(impact.update(.11,6,500),['meteorWarning']);
   impact.reset();t.mock.method(Math,'random',()=>.999999);
-  impact.update(0,6,500);assert.ok(impact.untilNext<10&&impact.untilNext>9.99);
+  impact.update(0,6,500);assert.ok(impact.untilNext<12&&impact.untilNext>11.99);
 });
 
 test('meteor disturbance increases hanging motion within safe edges and never shifts an already falling block', () => {
@@ -179,7 +257,7 @@ test('meteor disturbance increases hanging motion within safe edges and never sh
   b.drop();const x=b.x;b.update(.1);assert.equal(b.x,x);
 });
 
-for (const fps of [30,60,144]) test(`successive meteor impacts grow by 25 percent up to a bounded cap at ${fps} FPS`, t => {
+for (const fps of [30,60,144]) test(`successive meteor impacts grow by 12 percent up to 1.8 times at ${fps} FPS`, t => {
   t.mock.method(Math,'random',()=>0);
   const impact=new MeteorImpactSystem(),peaks=[];
   for(let hit=1;hit<=10;hit++) {
@@ -187,18 +265,18 @@ for (const fps of [30,60,144]) test(`successive meteor impacts grow by 25 percen
     let events=impact.update(1/fps,6,500),peak=0,towerPeak=0;
     assert.deepEqual(events,['meteorWarning']);assert.equal(impact.impactCount,hit-1);
     let impacts=0;
-    for(let frame=0;frame<fps*5;frame++) {
+    for(let frame=0;frame<fps*6;frame++) {
       events=impact.update(1/fps,6,500);impacts+=events.filter(e=>e==='meteorImpact').length;
       peak=Math.max(peak,impact.intensity);towerPeak=Math.max(towerPeak,Math.abs(impact.towerOffset));
       if(impact.phase==='idle')break;
     }
     assert.equal(impacts,1);assert.equal(impact.impactCount,hit);
-    assert.equal(impact.strength,Math.min(2.5,1+(hit-1)*.25));
-    assert.ok(towerPeak>0&&towerPeak<=7.5);assert.equal(impact.intensity,0);assert.equal(impact.towerOffset,0);
+    assert.equal(impact.strength,Math.min(1.8,1+(hit-1)*.12));
+    assert.ok(towerPeak>0&&towerPeak<=5.4);assert.equal(impact.intensity,0);assert.equal(impact.towerOffset,0);
     peaks.push(peak);
   }
-  for(let n=1;n<7;n++)assert.ok(peaks[n]>peaks[n-1]);
-  assert.ok(Math.abs(peaks[6]-peaks[9])<1e-10);
+  for(let n=1;n<8;n++)assert.ok(peaks[n]>peaks[n-1]);
+  assert.ok(Math.abs(peaks[7]-peaks[9])<1e-10);
   impact.reset();assert.equal(impact.impactCount,0);assert.equal(impact.strength,1);assert.equal(impact.towerOffset,0);
 });
 
@@ -245,7 +323,7 @@ test('whirlwind only pulls nearby falling blocks and storm state resets', () => 
   block.x = 145; block.y = -10000; block.drop(); wind.applyForce(block, 1 / 60); assert.equal(block.x, 145);
   block.y = 580; wind.applyForce(block, 1 / 60); assert.ok(block.x > 145);
   const hazards = new HazardManager(); hazards.storm.wind = 123; hazards.setupLevel(3, 740);
-  assert.equal(hazards.storm.wind, 0); assert.equal(hazards.storm.windTimer, 0);
+  assert.equal(hazards.storm.wind, 0); assert.equal(hazards.storm.windTimer, 2);
 });
 
 test('seagull feedback keeps the original 35px push, collider and one collision per bird', () => {

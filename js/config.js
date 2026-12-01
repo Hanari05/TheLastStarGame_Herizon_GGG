@@ -67,18 +67,23 @@ export const CONFIG = {
     { minRatio: 0.25, score: 2, feedback: 'NGUY HIỂM' }
   ],
 
-  SEAGULL_SPAWN_INTERVAL: 3.5,
+  SEAGULL_SPAWN_INTERVAL: 5,
+  SEAGULL_WARNING_DURATION: 1.2,
+  SEAGULL_FIRST_DELAY: 3,
   SEAGULL_SPEED: 180,
   SEAGULL_DEFLECTION: 35,
   WHIRLWIND_RADIUS: 90,
   WHIRLWIND_PULL_FORCE: 95,
   MAX_WIND_FORCE: 160,
+  WIND_WARNING_DURATION: 1.2,
+  WIND_MIN_INTERVAL: 4,
+  WIND_MAX_INTERVAL: 6,
   METEOR_COUNT: 36,
   METEOR_IMPACT: {
-    startFloor: 6, minInterval: 5, maxInterval: 10,
-    warningDuration: 1, fallDuration: .8, shakeDuration: 2.4,
+    startFloor: 6, minInterval: 8, maxInterval: 12,
+    warningDuration: 1.8, fallDuration: 1, shakeDuration: 2.2,
     speedBoost: .8, reachBoost: 18,
-    strengthStep: .25, maxStrength: 2.5,
+    strengthStep: .12, maxStrength: 1.8,
     towerReach: 3, towerFrequency: 8
   },
 
