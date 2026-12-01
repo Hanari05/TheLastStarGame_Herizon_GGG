@@ -2,7 +2,7 @@
 <html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><base href="../"><title>Kiểm tra giao diện</title>
 <link rel="stylesheet" href="css/style.css">
 <style>body{flex-direction:column;gap:12px;padding:8px;overflow:auto}nav{display:flex;gap:5px;flex-wrap:wrap;justify-content:center}nav button{padding:5px 9px;background:#25405b;color:white;border:1px solid #789;border-radius:5px;font-size:11px}:root{--available-height:calc(100dvh - 85px)}#game-container{flex-shrink:0}#status{font:11px system-ui;color:#cdd}</style>
-<nav id="cases"><button data-case="intro">Intro</button><button data-case="story">Truyện</button><button data-case="menu">Menu</button><button data-case="settings">Cài đặt</button><button data-case="memory1">Ký ức 1</button><button data-case="memory2">Ký ức 2</button><button data-case="memory3">Ký ức 3</button><button data-case="win3">Kết map 3</button><button data-case="outro">Outro</button><button data-case="victory">Tổng kết</button><button data-case="win">Thắng</button><button data-case="lose">Thua</button><button data-case="map1">Map 1</button><button data-case="map2">Map 2</button><button data-case="map3">Map 3</button><button data-action="land">Thả chuẩn</button><button data-width="320">320 px</button><button data-width="450">450 px</button></nav><output id="status">Chỉ kiểm tra; không ghi tiến trình.</output>
+<nav id="cases"><button data-case="intro">Intro</button><button data-case="story">Truyện</button><button data-case="menu">Menu</button><button data-case="settings">Cài đặt</button><button data-case="memory1">Ký ức 1</button><button data-case="memory2">Ký ức 2</button><button data-case="memory3">Ký ức 3</button><button data-case="win3">Kết map 3</button><button data-case="outro">Outro</button><button data-case="victory">Tổng kết</button><button data-case="win">Thắng</button><button data-case="near-s">Còn thiếu 1 điểm S</button><button data-case="lose">Thua</button><button data-case="map1">Map 1</button><button data-case="map2">Map 2</button><button data-case="map3">Map 3</button><button data-action="land">Thả chuẩn</button><button data-width="320">320 px</button><button data-width="450">450 px</button></nav><output id="status">Chỉ kiểm tra; không ghi tiến trình.</output>
 <script type="module">
 import { Game } from './js/game.js';
 import { assetLoader, levelImages } from './js/assets.js';
@@ -84,6 +84,7 @@ document.getElementById('cases').addEventListener('click', event => {
   if(['outro','win3'].includes(kind)) { game.startLevel(3); game.floor=CONFIG.LEVELS[3].targetBlocks; game.score=300; game.stars.collectedCount=3; game.updateHUD(); game.handleLevelCompletion(); if(kind==='outro')game.ui.btnNext.click(); }
   if(/^map[123]$/.test(kind)) game.startLevel(Number(kind.at(-1)));
   if(kind==='win') { game.startLevel(1);game.floor=CONFIG.LEVELS[1].targetBlocks;game.score=150;game.stars.collectedCount=3;game.updateHUD();game.handleLevelCompletion(); }
+  if(kind==='near-s') { game.startLevel(1);game.floor=15;game.score=142;game.stars.collectedCount=3;game.updateHUD();game.handleLevelCompletion(); }
   if(kind==='lose') { game.startLevel(1);game.lives=1;game.floor=6;game.score=40;game.handleMiss('Kiểm tra'); }
   document.getElementById('status').textContent = `Cảnh: ${kind} · Chỉ kiểm tra; không ghi tiến trình.`;
 });

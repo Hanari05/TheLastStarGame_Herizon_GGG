@@ -54,7 +54,7 @@ export function environment() {
   const ctx = new Proxy({}, {
     get(object, key) { return object[key] ?? ((...args) => {
       calls.push([key, ...args]);
-      if (key === 'createLinearGradient') return { addColorStop() {} };
+      if (key === 'createLinearGradient' || key === 'createRadialGradient') return { addColorStop() {} };
     }); },
     set(object, key, value) { object[key] = value; return true; }
   });

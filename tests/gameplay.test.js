@@ -664,6 +664,59 @@ for (const level of [1, 2, 3]) test(`Map ${level}: the character jumps once per 
   assert.equal(game.character.jumping, false);
 });
 
+for (const [level, score, missing] of [[1, 142, 1], [1, 143, 0], [2, 189, 1], [2, 190, 0], [3, 284, 1], [3, 285, 0]]) {
+  test(`Map ${level}: result at ${score} points displays the exact remaining S score`, () => {
+    const game = create(); game.storage.unlockLevel(level); game.startLevel(level);
+    finish(game, 3, score);
+    const target = Math.ceil(CONFIG.LEVELS[level].targetBlocks * 10 * CONFIG.RANK_THRESHOLDS.S);
+    assert.ok(game.ui.endRankProgress.textContent.includes(`Mốc ${target}/`));
+    assert.equal(game.ui.endRankProgress.classList.contains('hidden'), false);
+    assert.equal(game.ui.endRankProgress.classList.contains('rank-achieved'), missing === 0);
+    if (missing) assert.match(game.ui.endRankProgress.textContent, /Còn thiếu 1 điểm/);
+    else assert.match(game.ui.endRankProgress.textContent, /^Đã đạt hạng S/);
+    if (level === 1 && score === 142) assert.match(game.ui.endScore.textContent, /94,7%/);
+    assert.equal(game.evaluateRank(score, CONFIG.LEVELS[level].targetBlocks * 10), missing ? 'A' : 'S');
+    assert.equal(game.ui.btnNext.disabled, false);
+  });
+}
+
+test('the S score message never replaces the three-star gate or appears over the final total', () => {
+  const game = create(); game.startLevel(1); finish(game, 2, 150);
+  assert.match(game.ui.endRankProgress.textContent, /^Đã đạt hạng S/);
+  assert.equal(game.ui.btnNext.disabled, true);
+  assert.equal(game.storage.isLevelUnlocked(2), false);
+  game.showVictoryScreen();
+  assert.equal(game.ui.endRankProgress.classList.contains('hidden'), true);
+  game.startLevel(1); finish(game, 3, 120);
+  assert.match(game.ui.endRankProgress.textContent, /Còn thiếu 23 điểm/);
+  assert.equal(game.ui.endRankProgress.classList.contains('hidden'), false);
+});
+
+test('the larger character keeps its feet, crop and jump destination on the same platform', () => {
+  const game = create(); game.startLevel(1);
+  const character = game.character, before = { ...character.position };
+  env.calls.length = 0;
+  character.render(env.ctx, game.camera);
+  const draw = env.calls.find(call => call[0] === 'drawImage');
+  assert.equal(character.width, 66);
+  assert.deepEqual(draw.slice(2, 6), Object.values(ASSETS.CHARACTER.crop));
+  assert.equal(draw[7] + draw[9], 0); // Bottom edge remains at the same foot anchor.
+  assert.deepEqual(character.position, before);
+  assert.deepEqual(character.target, character.perch(game.landedBlocks[0]));
+});
+
+test('feedback collapses line breaks without changing its lifetime or gameplay', () => {
+  const game = create(); game.startLevel(1);
+  const block = game.currentBlock;
+  game.showFeedback('Qua những mái nhà\n bầu trời mở ra.', 3400);
+  assert.equal(game.ui.feedback.textContent, 'Qua những mái nhà bầu trời mở ra.');
+  assert.equal(game.ui.feedback.classList.contains('narrative-cue'), true);
+  game.showFeedback('HOÀN HẢO (100%)');
+  assert.equal(game.ui.feedback.classList.contains('narrative-cue'), false);
+  assert.equal(env.timers.get(game.feedbackTimer).ms, 650);
+  assert.equal(game.currentBlock, block); assert.equal(game.score, 0); assert.equal(game.floor, 0);
+});
+
 test('character animation freezes in settings, resumes and resets when changing maps or retrying', () => {
   const game = create(); game.startLevel(1);
   const top = game.landedBlocks.at(-1);

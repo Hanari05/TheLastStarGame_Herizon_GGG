@@ -5,8 +5,8 @@ export class StarClimber {
   constructor({ reducedMotion = false } = {}) {
     this.image = assetLoader.getImage(ASSETS.CHARACTER.src);
     this.reducedMotion = reducedMotion;
-    this.width = 54;
-    this.height = 54 * ASSETS.CHARACTER.crop.height / ASSETS.CHARACTER.crop.width;
+    this.width = 66;
+    this.height = this.width * ASSETS.CHARACTER.crop.height / ASSETS.CHARACTER.crop.width;
     this.reset(null);
   }
 
@@ -79,8 +79,15 @@ export class StarClimber {
     ctx.translate(this.position.x, this.position.y - camera.y);
     if (this.jumping) ctx.rotate(Math.sin(t * Math.PI) * Math.sign(this.target.x - this.from.x) * .12);
     ctx.scale(1 + squash, 1 - squash + breath);
-    ctx.shadowColor = '#ffe888';
-    ctx.shadowBlur = 10;
+    // A steady halo improves contrast without changing the perch or jump path.
+    const halo = ctx.createRadialGradient(0, -this.height * .52, this.width * .18,
+      0, -this.height * .52, this.width * .68);
+    halo.addColorStop(0, '#fff0ae55');
+    halo.addColorStop(1, '#fff0ae00');
+    ctx.fillStyle = halo;
+    ctx.fillRect(-this.width * .7, -this.height * 1.25, this.width * 1.4, this.height * 1.45);
+    ctx.shadowColor = '#fff0ae';
+    ctx.shadowBlur = 14;
     if (this.image?.isLoaded && this.image.naturalWidth > 0) {
       const c = ASSETS.CHARACTER.crop;
       ctx.drawImage(this.image, c.x, c.y, c.width, c.height, -this.width / 2, -this.height, this.width, this.height);
