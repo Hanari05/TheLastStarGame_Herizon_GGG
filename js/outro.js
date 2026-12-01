@@ -17,7 +17,7 @@ export class OutroSequence {
   }
 
   preload() {
-    for (const src of [...Object.values(ASSETS.OUTRO), ...Object.values(ASSETS.STORY_IMAGES), ASSETS.CHARACTER.src]) assetLoader.getImage(src);
+    assetLoader.warm([...Object.values(ASSETS.OUTRO), ASSETS.STORY_IMAGES.page6, ASSETS.CHARACTER.src]);
   }
 
   cancel() {

@@ -5,6 +5,6 @@
   "type": "module",
   "engines": { "node": ">=24" },
   "scripts": {
-    "test": "node --test --test-isolation=none --test-concurrency=1 tests/storage.test.js tests/physics.test.js tests/gameplay.test.js tests/spacing.test.js tests/audio.test.js tests/outro.test.js tests/settings.test.js"
+    "test": "node --test --test-isolation=none --test-concurrency=1 tests/storage.test.js tests/physics.test.js tests/gameplay.test.js tests/spacing.test.js tests/audio.test.js tests/outro.test.js tests/settings.test.js tests/loading.test.js"
   }
 }

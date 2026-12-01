@@ -1,4 +1,5 @@
 // Measured from the main PNG artwork at alpha >= 128, in 64 column bins.
+// Lossless WebP copies share the exact same pixels and source coordinates.
 // Top/bottom are normalized to the cropped image, shared by render and contact.
 export const BLOCK_SPRITES = {
   "assets/images/blocks/soil_block.png": {
@@ -422,3 +423,7 @@ export const BLOCK_SPRITES = {
     "anchorY": 0.072881
   }
 };
+
+for (const [src, profile] of Object.entries(BLOCK_SPRITES)) {
+  BLOCK_SPRITES[src.replace(/\.png$/, '.webp')] = profile;
+}

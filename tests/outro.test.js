@@ -115,7 +115,7 @@ test('returning to menu cancels the sequence and late advances cannot reopen vic
 
 test('memory 3 keeps its image under settings and cannot reopen after leaving to menu',()=>{
   const game=ready();game.advanceLevel();game.finishOutro();
-  assert.equal(game.state,'memory');assert.match(game.ui.memoryImg.src,/memory-sky-v1\.png$/);
+  assert.equal(game.state,'memory');assert.match(game.ui.memoryImg.src,/memory-sky-v1\.webp$/);
   assert.ok(game.ui.memoryImg.alt.length>20);assert.equal(game.pendingNextLevel,null);
   assert.equal(env.document.activeElement,game.ui.btnCloseMemory);
   const loaded=game.ui.memoryImg.onload;game.openSettings();loaded();game.closeSettings();

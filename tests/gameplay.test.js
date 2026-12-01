@@ -522,7 +522,7 @@ test('opening starts at the first comic panel and reaches menu before starting g
   assert.equal(game.state, 'intro'); assert.equal(game.ui.hud.classList.contains('hidden'), true);
   game.ui.btnStartGame.click(); assert.equal(game.state, 'intro');
   game.ui.btnIntro.click(); assert.equal(game.state, 'story');
-  assert.match(game.ui.storyImage.src, /story-panel-1.png$/);
+  assert.match(game.ui.storyImage.src, /story-panel-1.webp$/);
   assert.equal(game.ui.btnStoryBack.disabled, true);
   for (let panel = 1; panel <= 5; panel++) {
     assert.equal(game.ui.storyCounter.textContent, `${panel} / 5`);
@@ -548,14 +548,16 @@ test('comic back, skip and replay preserve locked maps and always replay from pa
   assert.ok(existsSync(new URL(`../${ASSETS.OPENING_PANELS[4].src}`, import.meta.url)));
 });
 
-test('each opening panel uses a separate high-resolution PNG with matching intrinsic dimensions', () => {
+test('each opening panel uses a separate high-resolution WebP with matching intrinsic dimensions', () => {
   const game = create(); game.showIntro(); game.ui.btnIntro.click();
   assert.equal(ASSETS.OPENING_PANELS.length, 5);
   for (let panel = 0; panel < 5; panel++) {
     game.showStoryPanel(panel);
     const data = readFileSync(new URL(`../${game.ui.storyImage.src}`, import.meta.url));
-    assert.equal(data.subarray(0, 8).toString('hex'), '89504e470d0a1a0a');
-    const width = data.readUInt32BE(16), height = data.readUInt32BE(20);
+    assert.equal(data.toString('ascii', 0, 4), 'RIFF');
+    assert.equal(data.toString('ascii', 8, 12), 'WEBP');
+    assert.equal(data.toString('ascii', 12, 16), 'VP8X');
+    const width = 1 + data.readUIntLE(24, 3), height = 1 + data.readUIntLE(27, 3);
     assert.ok(width >= 1350, `Panel ${panel + 1} needs enough pixels for a 450px viewport at DPR 3`);
     assert.equal(game.ui.storyImage.width, width);
     assert.equal(game.ui.storyImage.height, height);

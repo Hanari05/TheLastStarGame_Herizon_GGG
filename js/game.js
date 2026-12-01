@@ -4,7 +4,7 @@ import { Block, BlockState } from './block.js';
 import { HazardManager } from './hazards.js';
 import { StarManager } from './stars.js';
 import { ParallaxBackground } from './background.js';
-import { ASSETS, soundManager } from './assets.js';
+import { ASSETS, assetLoader, levelImages, soundManager } from './assets.js';
 import { StorageManager } from './storage.js';
 import { SettingsStore } from './settings.js';
 import { StarClimber } from './star-climber.js';
@@ -12,7 +12,7 @@ import { NARRATIVE } from './narrative.js';
 import { OutroSequence } from './outro.js';
 
 export class Game {
-  constructor(canvas) {
+  constructor(canvas, { initialScene = 'start' } = {}) {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
     const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
@@ -39,7 +39,7 @@ export class Game {
     this.towerShift = 0;
     this.videoToken = 0;
     this.runResults = {};
-    this.setState('start');
+    this.setState(initialScene);
     this.memoryTexts = NARRATIVE.memories;
     this.container = document.getElementById('game-container');
     const ids = {
@@ -66,32 +66,35 @@ export class Game {
       btnRestartSettings: 'btn-restart-settings',
       btnExit: 'btn-exit', quitModal: 'quit-modal', btnCancelQuit: 'btn-cancel-quit', btnConfirmQuit: 'btn-confirm-quit',
       outroScreen: 'outro-screen', outroCaption: 'outro-caption', outroCounter: 'outro-counter',
-      btnSkipOutro: 'btn-skip-outro', btnNextOutro: 'btn-next-outro'
+      btnSkipOutro: 'btn-skip-outro', btnNextOutro: 'btn-next-outro',
+      loadingScreen: 'loading-screen', loadingProgress: 'loading-progress',
+      loadingStatus: 'loading-status', btnRetryLoad: 'btn-retry-load', btnCancelLoad: 'btn-cancel-load'
     };
     this.ui = Object.fromEntries(Object.entries(ids).map(([key, id]) => [key, document.getElementById(id)]));
     this.setupEvents();
     this.applyAudioSettings();
-    this.updateMenu();
-    this.setState('start');
+    if (initialScene === 'start') this.updateMenu();
+    this.setState(initialScene);
     this.frame = this.loop.bind(this);
     requestAnimationFrame(this.frame);
   }
 
   setState(state) {
     const previous = this.state;
+    if (previous === 'loading' && state !== 'loading') this.assetRequest++;
     const finalMemory=state==='memory'&&this.currentLevel===3&&this.outro.done;
     if (previous === 'outro' && state !== 'outro' && state !== 'victory' && !finalMemory) this.outro.cancel();
     this.state = state;
     if (this.container) this.container.dataset.state = state;
     if (this.ui) {
       const underlay = ['settings', 'quit'].includes(state) ? this.settingsReturnState : state;
-      for (const [key, screen] of [['introScreen', 'intro'], ['storyScreen', 'story'], ['startScreen', 'start'], ['loseModal', 'gameover'], ['quitModal', 'quit'], ['outroScreen', 'outro']]) {
+      for (const [key, screen] of [['introScreen', 'intro'], ['storyScreen', 'story'], ['startScreen', 'start'], ['loseModal', 'gameover'], ['quitModal', 'quit'], ['outroScreen', 'outro'], ['loadingScreen', 'loading']]) {
         this.ui[key]?.classList[underlay === screen || state === screen ? 'remove' : 'add']('hidden');
       }
       this.ui.hud?.classList[['playing', 'paused', 'result', 'gameover'].includes(underlay) ? 'remove' : 'add']('hidden');
     }
     if (this.ui?.btnSettings) {
-      const hidden = ['intro', 'story', 'video', 'outro'].includes(state);
+      const hidden = ['intro', 'story', 'video', 'outro', 'loading'].includes(state);
       this.ui.btnSettings.classList[hidden ? 'add' : 'remove']('hidden');
       this.ui.btnSettings.disabled = hidden || ['gameover', 'quit'].includes(state);
     }
@@ -101,16 +104,19 @@ export class Game {
     }
     const scene = ['settings', 'quit'].includes(state) ? this.settingsReturnState : state;
     const inMap = ['playing', 'paused', 'result', 'gameover', 'memory', 'victory', 'outro'].includes(scene);
-    soundManager.setMusic(scene === 'video' ? null : inMap ? `map${this.currentLevel}` : 'menu');
+    soundManager.setMusic(scene === 'video' ? null : scene === 'loading' ? `map${this.loadingLevel}` : inMap ? `map${this.currentLevel}` : 'menu', { preload: scene !== 'intro' });
     soundManager.setMusicLevel(state === 'outro' ? .28 : finalMemory || ['settings', 'quit', 'paused', 'result', 'gameover', 'victory'].includes(state) ? .15 : .34);
-    if (['intro', 'story', 'start'].includes(scene)) soundManager.prepareMusic(`map${this.selectedLevel}`);
+    if (scene === 'start') soundManager.prepareMusic(`map${this.selectedLevel}`);
     else if (scene === 'playing' || scene === 'gameover') soundManager.prepareMusic('menu');
     else if (scene === 'result' || scene === 'memory') soundManager.prepareMusic(this.currentLevel < 3 ? `map${this.currentLevel + 1}` : 'menu');
+    if (scene === 'result' && this.currentLevel < 3) assetLoader.warm(levelImages(this.currentLevel + 1));
     if (previous !== state && ['start', 'playing', 'intro', 'story', 'video', 'memory', 'outro'].includes(state)) soundManager.stopEffects();
     if (previous === 'playing' && ['result', 'gameover'].includes(state)) soundManager.play(state === 'result' ? 'win' : 'lose');
   }
 
   setupEvents() {
+    this.ui.btnCancelLoad?.addEventListener('click', () => this.showMainMenu());
+    this.ui.btnRetryLoad?.addEventListener('click', () => this.startLevel(this.loadingLevel));
     const unlockAudio = event => {
       if (event.isTrusted && !event.repeat) soundManager.unlock();
     };
@@ -149,7 +155,8 @@ export class Game {
         memory: [this.ui.btnCloseMemory],
         result: [this.ui.btnNext, this.ui.btnReplay, this.ui.btnResultHome],
         victory: [this.ui.btnNext, this.ui.btnReplay, this.ui.btnResultHome],
-        outro: [this.ui.btnSkipOutro, this.ui.btnNextOutro]
+        outro: [this.ui.btnSkipOutro, this.ui.btnNextOutro],
+        loading: [this.ui.btnRetryLoad, this.ui.btnCancelLoad]
       };
       if (event.code === 'Tab' && dialogControls[this.state]) {
         const controls = dialogControls[this.state].filter(control => control && !control.disabled && !control.classList.contains('hidden'));
@@ -275,12 +282,17 @@ export class Game {
     this.selectedLevel = level;
     this.updateMenu();
     soundManager.prepareMusic(`map${level}`);
+    assetLoader.warm(levelImages(level));
   }
 
   showIntro() {
     this.clearRunTimers(); this.cancelStoryVideo();
     this.setState('intro');
     this.ui.btnIntro?.focus();
+    const cover = document.getElementById('intro-cover');
+    const prepareStory = () => assetLoader.warm([ASSETS.OPENING_PANELS[0].src]);
+    if (cover?.complete) prepareStory();
+    else cover?.addEventListener('load', prepareStory, { once: true });
   }
 
   showOpeningStory() {
@@ -303,6 +315,8 @@ export class Game {
     this.ui.storyCounter.textContent = `${this.storyIndex + 1} / 5`;
     this.ui.btnStoryBack.disabled = this.storyIndex === 0;
     this.ui.btnStoryNext.textContent = this.storyIndex === 4 ? 'VÀO CHỌN MAP' : 'TIẾP THEO';
+    const next = ASSETS.OPENING_PANELS[this.storyIndex + 1];
+    if (next) assetLoader.warm([next.src]);
   }
 
   completeOpening() {
@@ -323,6 +337,7 @@ export class Game {
     this.pendingNextLevel = null;
     this.selectedLevel = this.storage.getContinueLevel();
     this.setState('start'); this.updateMenu();
+    assetLoader.warm(levelImages(this.selectedLevel));
     this.ui.btnStartGame.focus();
   }
 
@@ -344,7 +359,7 @@ export class Game {
   }
 
   openSettings() {
-    if (['settings', 'intro', 'story', 'outro', 'video', 'gameover', 'quit'].includes(this.state)) return;
+    if (['settings', 'intro', 'story', 'outro', 'video', 'gameover', 'quit', 'loading'].includes(this.state)) return;
     this.settingsReturnState = this.state;
     const inRun = ['playing', 'paused'].includes(this.state);
     const onHome = this.state === 'start';
@@ -385,6 +400,10 @@ export class Game {
   startLevel(level, { debug = false } = {}) {
     if (!Number.isInteger(level) || !CONFIG.LEVELS[level] ||
         (!this.storage.isLevelUnlocked(level) && !(CONFIG.DEBUG && debug))) return false;
+    if (!assetLoader.ready(levelImages(level))) {
+      this.loadLevelImages(level, { debug });
+      return true;
+    }
     this.outro.cancel();
     if (level === 3) this.outro.preload();
     this.clearRunTimers();
@@ -421,7 +440,37 @@ export class Game {
     this.updateHUD();
     this.showFeedback(NARRATIVE.mapLeads[level], 3400);
     this.canvas.focus();
+    assetLoader.warm([ASSETS.STORY_IMAGES[`page${level + 3}`]]);
+    if (document.hidden) this.togglePause();
     return true;
+  }
+
+  loadLevelImages(level, options) {
+    this.clearRunTimers(); this.cancelStoryVideo(); this.outro.cancel();
+    this.loadingLevel = level;
+    const request = this.assetRequest = (this.assetRequest || 0) + 1;
+    for (const key of ['endModal', 'memoryModal', 'pauseOverlay', 'loseModal', 'quitModal']) this.ui[key]?.classList.add('hidden');
+    this.setState('loading');
+    this.ui.btnRetryLoad.classList.add('hidden');
+    this.ui.btnCancelLoad.focus();
+    const active = () => this.state === 'loading' && request === this.assetRequest;
+    const loading = assetLoader.preload(levelImages(level), {
+      priority: 'high',
+      onProgress: (loaded, total) => {
+        if (!active()) return;
+        this.ui.loadingProgress.value = loaded;
+        this.ui.loadingProgress.max = total;
+        this.ui.loadingStatus.textContent = `Đang chuẩn bị Map ${level}… ${Math.round(loaded / total * 100)}%`;
+      }
+    });
+    this.levelLoading = loading.then(() => {
+      if (active()) this.startLevel(level, options);
+    }).catch(() => {
+      if (!active()) return;
+      this.ui.loadingStatus.textContent = 'Chưa tải được hình ảnh. Kiểm tra kết nối và thử lại nhé.';
+      this.ui.btnRetryLoad.classList.remove('hidden');
+      this.ui.btnRetryLoad.focus();
+    });
   }
 
   spawnNextBlock() {
@@ -758,7 +807,7 @@ export class Game {
   render() {
     const scene=['settings','quit'].includes(this.state)?this.settingsReturnState:this.state;
     // These full-screen views are opaque; do not redraw a hidden game underneath.
-    if(['intro','story','start'].includes(scene))return;
+    if(['intro','story','start','loading'].includes(scene))return;
     if (this.state === 'outro' || (this.outro.done && ['memory','victory'].includes(scene))) {
       this.outro.render(this.ctx); return;
     }

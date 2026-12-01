@@ -66,7 +66,7 @@ export function environment() {
   Object.assign(globalThis, {
     document, window,
     localStorage: { getItem: key => data.get(key) ?? null, setItem: (key, value) => data.set(key, value) },
-    Image: class { isLoaded = false; naturalWidth = 804; naturalHeight = 4096; },
+    Image: class { complete = true; naturalWidth = 804; naturalHeight = 4096; },
     requestAnimationFrame: () => 0,
     setTimeout: (fn, ms) => { timers.set(++timerId, { fn, ms }); return timerId; },
     clearTimeout: id => timers.delete(id),

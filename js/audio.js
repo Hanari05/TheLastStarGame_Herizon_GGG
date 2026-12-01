@@ -97,7 +97,7 @@ export class SoundManager {
     if (this.musicBus) this.ramp(this.musicBus.gain, this.musicVolume*level, .35);
   }
 
-  setMusic(key) {
+  setMusic(key, { preload = true } = {}) {
     key = this.music[key] ? key : null;
     if (this.desiredMusic !== key) {
       this.desiredMusic = key;
@@ -107,7 +107,7 @@ export class SoundManager {
       // must never leave the old scene's music playing at full volume.
       this.fadeOut(this.currentMusic);
       this.currentMusic = null;
-      if (key) this.prepareMusic(key, { warm: false });
+      if (key && preload) this.prepareMusic(key, { warm: false });
     }
     if (this.unlocked) void this.changeMusic();
   }

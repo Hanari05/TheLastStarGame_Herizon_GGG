@@ -1,17 +1,19 @@
 <!doctype html>
-<html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><base href="/"><title>Kiểm tra gió và lực hút thiên thể</title>
-<link rel="stylesheet" href="/css/style.css">
+<html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><base href="../"><title>Kiểm tra gió và lực hút thiên thể</title>
+<link rel="stylesheet" href="css/style.css">
 <style>body{display:block;overflow:auto;padding:12px;font:13px system-ui;background:#101425}nav{display:flex;flex-wrap:wrap;gap:8px}nav button{padding:10px;background:#226381;color:white;border:1px solid #aad;border-radius:8px}pre{white-space:pre-wrap}#game-container{width:min(450px,100vw);margin:12px auto}</style>
 <nav><button data-demo="live">Map 2 thực tế</button><button data-demo="live3">Map 3 thực tế</button><button data-demo="bird-right">Hải âu →</button><button data-demo="bird-left">Hải âu ←</button><button data-demo="wind-right">Gió map 2 →</button><button data-demo="wind-left">Gió map 2 ←</button><button data-demo="vortex-right">Lực hút →</button><button data-demo="vortex-left">Lực hút ←</button><button data-demo="meteor-warning">Sao băng: báo trước</button><button data-demo="meteor-falling">Sao băng: đang rơi</button><button data-demo="meteor-shock">Sao băng: rung chấn</button><button data-width="320">320 px</button><button data-width="450">450 px</button></nav>
 <pre id="report">Đang tải…</pre>
 <script type="module">
-import {Game} from '/js/game.js';
-import {Seagull} from '/js/hazards.js';
-import {soundManager,ASSETS} from '/js/assets.js';
-import {Block} from '/js/block.js';
-import {CONFIG} from '/js/config.js';
-const markup=new DOMParser().parseFromString(await(await fetch('/index.html')).text(),'text/html');
+import {Game} from './js/game.js';
+import {assetLoader,levelImages} from './js/assets.js';
+import {Seagull} from './js/hazards.js';
+import {soundManager,ASSETS} from './js/assets.js';
+import {Block} from './js/block.js';
+import {CONFIG} from './js/config.js';
+const markup=new DOMParser().parseFromString(await(await fetch('index.html')).text(),'text/html');
 document.body.append(markup.getElementById('game-container'));
+await assetLoader.preload([1,2,3].flatMap(levelImages));
 const game=new Game(document.getElementById('gameCanvas'));
 game.storage.data=structuredClone(game.storage.data);game.storage.save=()=>true;game.settings.save=()=>true;
 game.storage.data.unlockedLevels=[1,2,3];

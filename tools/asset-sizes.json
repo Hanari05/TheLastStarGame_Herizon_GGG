@@ -1,0 +1,198 @@
+[
+  {
+    "source": "assets/images/backgrounds/map_1.png",
+    "runtime": "assets/images/backgrounds/map_1.webp",
+    "width": 804,
+    "height": 4096,
+    "lossless": false,
+    "before": 4599002,
+    "after": 395288,
+    "psnr": 41.55
+  },
+  {
+    "source": "assets/images/backgrounds/map_2.png",
+    "runtime": "assets/images/backgrounds/map_2.webp",
+    "width": 804,
+    "height": 5211,
+    "lossless": false,
+    "before": 5019019,
+    "after": 371048,
+    "psnr": 43.61
+  },
+  {
+    "source": "assets/images/backgrounds/map_3.png",
+    "runtime": "assets/images/backgrounds/map_3.webp",
+    "width": 804,
+    "height": 6694,
+    "lossless": false,
+    "before": 3805883,
+    "after": 294676,
+    "psnr": 45.69
+  },
+  {
+    "source": "assets/images/story/memory-home-v2.png",
+    "runtime": "assets/images/story/memory-home-v2.webp",
+    "width": 1536,
+    "height": 1024,
+    "lossless": false,
+    "before": 2625202,
+    "after": 441934,
+    "psnr": 36.78
+  },
+  {
+    "source": "assets/images/story/memory-sea-v2.png",
+    "runtime": "assets/images/story/memory-sea-v2.webp",
+    "width": 1536,
+    "height": 1024,
+    "lossless": false,
+    "before": 2629911,
+    "after": 463278,
+    "psnr": 36.07
+  },
+  {
+    "source": "assets/images/story/memory-sky-v1.png",
+    "runtime": "assets/images/story/memory-sky-v1.webp",
+    "width": 1586,
+    "height": 992,
+    "lossless": false,
+    "before": 2862592,
+    "after": 554570,
+    "psnr": 34.77
+  },
+  {
+    "source": "assets/images/story/outro-sky-v1.png",
+    "runtime": "assets/images/story/outro-sky-v1.webp",
+    "width": 941,
+    "height": 1672,
+    "lossless": false,
+    "before": 2319676,
+    "after": 317002,
+    "psnr": 39.85
+  },
+  {
+    "source": "assets/images/story/outro-window-v1.png",
+    "runtime": "assets/images/story/outro-window-v1.webp",
+    "width": 941,
+    "height": 1672,
+    "lossless": false,
+    "before": 2635639,
+    "after": 456686,
+    "psnr": 36.9
+  },
+  {
+    "source": "assets/images/story/story-panel-1.png",
+    "runtime": "assets/images/story/story-panel-1.webp",
+    "width": 2070,
+    "height": 1028,
+    "lossless": false,
+    "before": 2365335,
+    "after": 301832,
+    "psnr": 38.1
+  },
+  {
+    "source": "assets/images/story/story-panel-2.png",
+    "runtime": "assets/images/story/story-panel-2.webp",
+    "width": 2070,
+    "height": 902,
+    "lossless": false,
+    "before": 2150279,
+    "after": 287904,
+    "psnr": 38.26
+  },
+  {
+    "source": "assets/images/story/story-panel-3.png",
+    "runtime": "assets/images/story/story-panel-3.webp",
+    "width": 2070,
+    "height": 938,
+    "lossless": false,
+    "before": 2131387,
+    "after": 286572,
+    "psnr": 41.18
+  },
+  {
+    "source": "assets/images/story/story-panel-4.png",
+    "runtime": "assets/images/story/story-panel-4.webp",
+    "width": 2070,
+    "height": 939,
+    "lossless": false,
+    "before": 1847044,
+    "after": 225958,
+    "psnr": 41.74
+  },
+  {
+    "source": "assets/images/story/story-panel-5.png",
+    "runtime": "assets/images/story/story-panel-5.webp",
+    "width": 2070,
+    "height": 1149,
+    "lossless": false,
+    "before": 1935394,
+    "after": 274848,
+    "psnr": 42.33
+  },
+  {
+    "source": "assets/images/ui/logo.png",
+    "runtime": "assets/images/ui/logo.webp",
+    "width": 1718,
+    "height": 1331,
+    "lossless": true,
+    "before": 1133721,
+    "after": 756946,
+    "psnr": null
+  },
+  {
+    "source": "assets/images/ui/star-character.png",
+    "runtime": "assets/images/ui/star-character.webp",
+    "width": 790,
+    "height": 708,
+    "lossless": true,
+    "before": 185568,
+    "after": 129558,
+    "psnr": null
+  },
+  {
+    "source": "assets/images/blocks/cloud_block.png",
+    "runtime": "assets/images/blocks/cloud_block.webp",
+    "width": 2048,
+    "height": 2048,
+    "lossless": true,
+    "before": 640808,
+    "after": 432742,
+    "psnr": null
+  },
+  {
+    "source": "assets/images/blocks/meteor_block.png",
+    "runtime": "assets/images/blocks/meteor_block.webp",
+    "width": 1026,
+    "height": 590,
+    "lossless": true,
+    "before": 569231,
+    "after": 388952,
+    "psnr": null
+  },
+  {
+    "source": "assets/images/blocks/soil_block.png",
+    "runtime": "assets/images/blocks/soil_block.webp",
+    "width": 482,
+    "height": 356,
+    "lossless": true,
+    "before": 135904,
+    "after": 96346,
+    "psnr": null
+  },
+  {
+    "runtime": "assets/images/ui/panel-paper.svg",
+    "width": 417,
+    "height": 632,
+    "lossless": true,
+    "before": 2270266,
+    "after": 5602
+  },
+  {
+    "runtime": "assets/images/ui/ribbon.svg",
+    "width": 806,
+    "height": 211,
+    "lossless": true,
+    "before": 2270264,
+    "after": 17122
+  }
+]
