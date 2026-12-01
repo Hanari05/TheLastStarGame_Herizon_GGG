@@ -6,7 +6,7 @@ Trò chơi được phát triển bởi **Hanari05**.
 
 ## Chơi ngay
 
-[Trải nghiệm game:](https://hanari05.github.io/TheLastStarGame_Herizon_GGG/)
+[Trải nghiệm game ⭐🌠](https://hanari05.github.io/TheLastStarGame_Herizon_GGG/)
 
 Chơi trực tiếp trên trình duyệt máy tính hoặc điện thoại.
 
