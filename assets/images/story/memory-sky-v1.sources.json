@@ -1,0 +1,10 @@
+{
+  "asset": "memory-sky-v1.png",
+  "tool": "imagegen built-in",
+  "created": "2026-12-01",
+  "references": [
+    "outro-sky-v1.png",
+    "../ui/star-character.png"
+  ],
+  "prompt": "Use case: illustration-story. Create ONE finished landscape illustration for Memory 3 of the existing Vietnamese storybook game The Last Star. Wide 16:10 composition, full bleed, no text, no logos, no borders, no UI. Reference image 1 (outro-sky-v1.png) is the established background/style and setting: rich ultramarine violet night sky, lavender clouds, textured wax pastel/gouache, coastal town with warmly lit tiny homes and little fishing boats far below. Reference image 2 (star-character.png) is the exact hero identity: small warm yellow four-point star child with tiny cream body, curl on forehead and teal cross-body satchel. Paint a new landscape scene high above that same coastal town, with the small star hero floating in the upper-middle slightly right, seen from behind/three-quarter back facing the constellations, no clearly visible face. The hero is SMALL in the scene, about 12 percent of picture height, glowing gently and finding its place among many other stars. Sky fills upper 70 percent, coastal town and curved shoreline glow faintly in lower 30 percent; a few tiny fishing boats and quiet mountains connect memories 1 and 2. Warm star light subtly illuminates the town. Gentle hopeful homecoming, rich expressive hand-drawn pastel marks and grain matching reference 1, not vector, not glossy 3D. Keep the entire central scene and star hero readable when the image is cropped slightly at top and bottom into a 16:10 memory card. No human close-ups. No writing of any kind."
+}

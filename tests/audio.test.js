@@ -107,6 +107,19 @@ test('slow earlier map requests cannot replace the latest scene', async t=>{
   assert.equal(sound.currentMusic.key,'map2'); assert.equal(sound.ctx.sources.length,1);
 });
 
+test('unlock during a byte-only preload cannot start duplicate music while decoding',async t=>{
+  const {sound}=setup(t);sound.setMusic('menu');await flush();
+  let resolveDecode,attempts=0;
+  const decoded=new Promise(resolve=>{resolveDecode=resolve;});
+  sound.loadMusic=()=>++attempts===1?Promise.resolve(null):decoded;
+  sound.unlock();await flush();
+  sound.unlock();sound.unlock();
+  resolveDecode({duration:30});await flush();
+  assert.equal(sound.currentMusic.key,'menu');
+  assert.equal(sound.ctx.sources.filter(source=>source.loop).length,1);
+  assert.equal([...sound.voices].filter(voice=>!voice.effect).length,1);
+});
+
 test('mute, volume, ducking and background suspend apply to the shared audio graph', async t=>{
   const {sound}=setup(t); sound.setMusic('menu'); sound.unlock(); await flush();
   sound.setVolume(.3); sound.setMuted(true); assert.equal(sound.masterGain.gain.value,0);
@@ -205,4 +218,12 @@ test('meteor warning/impact sounds are short, use Sound and are silent at zero',
   }
   const count=sound.ctx.sources.length;sound.setSfxVolume(0);
   await sound.play('meteorWarning');await sound.play('meteorImpact');assert.equal(sound.ctx.sources.length,count);
+});
+
+test('scene cleanup also fades and releases synthesized SFX nodes',async t=>{
+  const {sound}=setup(t);sound.setMusic('map1');sound.unlock();await flush();
+  await sound.play('star');const source=sound.ctx.sources.at(-1),voice=[...sound.voices].find(v=>v.source===source);
+  assert.equal(voice.effect,true);sound.stopEffects();assert.equal(source.stopTime,.04);
+  source.onended();assert.equal(sound.voices.has(voice),false);
+  assert.equal(sound.currentMusic.source.loop,true);
 });

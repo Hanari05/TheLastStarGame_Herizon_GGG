@@ -109,6 +109,41 @@ test('wind affects falling blocks and leaves swinging blocks on their arc', () =
   block.drop(); storm.update(1 / 60, block); assert.ok(block.x > start);
 });
 
+test('memory stars stay on a reachable supported drop even when the tower leans toward an edge', t => {
+  for(const random of [0,.999]) {
+    t.mock.method(Math,'random',()=>random);
+    for(const [level,config] of Object.entries(CONFIG.LEVELS))for(const variant of config.blockVariations)for(const x of [25,150,285]) {
+      const src=ASSETS.BLOCKS[`map${level}`],support=new Block(x,500,120,Block.heightForAsset(120,src,40),'blue',true,src);
+      const block=new Block(225,0,variant.width,Block.heightForAsset(variant.width,src,40),'blue',false,src);
+      block.setSuspension(support.y,0);
+      const stars=new StarManager();stars.setupLevel(config);stars.spawnForFloor(config.starMilestones[0],support.y,{support,block});
+      const reach=block.ropeLength*Math.sin(block.maxAngle),anchor=block.width*(block.assetBounds?.anchorX??.5);
+      const left=Math.max(Math.max(1,225-reach-anchor),Math.min(Math.min(449-block.width,225+reach-anchor),x+(120-block.width)/2));
+      const star=stars.stars[0];assert.ok(star.x>left&&star.x<left+block.width);
+      block.x=left;block.y=star.y-block.height-30;block.drop();
+      for(let i=0;i<15&&block.isFalling();i++) {
+        const previous={x:block.x,y:block.y};stars.update(.02);block.update(.02);block.clipToLanding(support,previous);
+        stars.checkCollision(block,previous);block.checkLanding(support);
+      }
+      assert.equal(stars.collectedCount,1);assert.equal(block.state,'LANDED');
+    }
+  }
+});
+
+test('fast falls cannot tunnel through a bird, and birds below the landing surface do not collide', () => {
+  for(const fps of [10,30,60,144]) {
+    const hazards=new HazardManager(),block=new Block(225,0,120,40,'blue');block.x=170;block.y=300;block.drop();
+    hazards.seagullTimer=10;hazards.storm.windTimer=10;
+    const bird=new Seagull(375);bird.x=230;bird.speed=0;hazards.seagulls=[bird];
+    for(let i=0;i<fps/2;i++){hazards.update(1/fps,2,block,600);block.update(1/fps);}
+    assert.equal(bird.hasCollided,true);assert.equal(block.x,205);
+  }
+  const hazards=new HazardManager(),support=new Block(150,380,150,40,'blue',true),block=new Block(225,0,120,40,'blue');
+  block.x=170;block.y=300;block.drop();hazards.seagullTimer=10;hazards.storm.windTimer=10;
+  const buried=new Seagull(430);buried.x=230;buried.speed=0;hazards.seagulls=[buried];
+  hazards.update(.1,2,block,support.y,0,0,support);assert.equal(buried.hasCollided,false);
+});
+
 test('wind streaks are sparse and only appear at medium/strong wind without changing drift', () => {
   const wind=new StormSystem();wind.wind=20;wind.windTarget=20;wind.windTimer=10;wind.breezeCooldown=0;
   wind.update(.1,null);assert.equal(wind.breezeTime,0);
@@ -142,6 +177,58 @@ test('meteor disturbance increases hanging motion within safe edges and never sh
   a.update(.1);b.update(.1);assert.ok(b.swingTimer>a.swingTimer);
   for(let i=0;i<500;i++){b.update(.016);assert.ok(b.x>=11&&b.x+b.width<=439);}
   b.drop();const x=b.x;b.update(.1);assert.equal(b.x,x);
+});
+
+for (const fps of [30,60,144]) test(`successive meteor impacts grow by 25 percent up to a bounded cap at ${fps} FPS`, t => {
+  t.mock.method(Math,'random',()=>0);
+  const impact=new MeteorImpactSystem(),peaks=[];
+  for(let hit=1;hit<=10;hit++) {
+    impact.untilNext=0;
+    let events=impact.update(1/fps,6,500),peak=0,towerPeak=0;
+    assert.deepEqual(events,['meteorWarning']);assert.equal(impact.impactCount,hit-1);
+    let impacts=0;
+    for(let frame=0;frame<fps*5;frame++) {
+      events=impact.update(1/fps,6,500);impacts+=events.filter(e=>e==='meteorImpact').length;
+      peak=Math.max(peak,impact.intensity);towerPeak=Math.max(towerPeak,Math.abs(impact.towerOffset));
+      if(impact.phase==='idle')break;
+    }
+    assert.equal(impacts,1);assert.equal(impact.impactCount,hit);
+    assert.equal(impact.strength,Math.min(2.5,1+(hit-1)*.25));
+    assert.ok(towerPeak>0&&towerPeak<=7.5);assert.equal(impact.intensity,0);assert.equal(impact.towerOffset,0);
+    peaks.push(peak);
+  }
+  for(let n=1;n<7;n++)assert.ok(peaks[n]>peaks[n-1]);
+  assert.ok(Math.abs(peaks[6]-peaks[9])<1e-10);
+  impact.reset();assert.equal(impact.impactCount,0);assert.equal(impact.strength,1);assert.equal(impact.towerOffset,0);
+});
+
+test('landing tracks a moving support and preserves contact and score after the rest of its sway', () => {
+  const support=new Block(154,500,120,40,'blue',true);
+  const block=new Block(225,0,120,40,'blue');block.drop();
+  block.x=153;block.y=470;
+  assert.equal(block.clipToLanding(support,{x:150,y:450},150),true);
+  const result=block.checkLanding(support);
+  assert.equal(result.success,true);assert.equal(result.score,10);
+  assert.equal(block.x,support.x);assert.equal(block.y,block.getLandingY(support));
+  const offset=new Block(225,0,120,40,'blue');offset.drop();offset.x=190;offset.y=470;
+  assert.equal(offset.clipToLanding(support,{x:190,y:450},150),true);
+  const partial=offset.checkLanding(support);
+  assert.equal(partial.score,6);assert.ok(Math.abs(offset.x-192)<1e-5);
+  assert.equal(offset.y,offset.getLandingY(support));
+});
+
+test('maximum meteor disturbance increases rope motion without crossing the edges for every map 3 block', () => {
+  for (const variant of CONFIG.LEVELS[3].blockVariations) {
+    const calm=new Block(225,0,variant.width,variant.height,'blue');
+    const strong=new Block(225,0,variant.width,variant.height,'blue');
+    calm.setSuspension(600,0);strong.setSuspension(600,0);strong.disturbance=CONFIG.METEOR_IMPACT.maxStrength;
+    for(let i=0;i<1500;i++) {
+      calm.update(1/60);strong.update(1/60);
+      assert.ok(strong.x>=11&&strong.x+strong.width<=439);
+    }
+    assert.ok(strong.swingTimer>calm.swingTimer);
+    strong.drop();const x=strong.x;strong.update(.1);assert.equal(strong.x,x);
+  }
 });
 
 test('wind indicator reports both directions and three strengths without a false direction near zero', () => {

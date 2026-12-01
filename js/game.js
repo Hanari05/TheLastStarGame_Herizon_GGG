@@ -36,7 +36,7 @@ export class Game {
     this.score = 0;
     this.floor = 0;
     this.cumulativeInstability = 0;
-    this.runId = 0;
+    this.towerShift = 0;
     this.videoToken = 0;
     this.runResults = {};
     this.setState('start');
@@ -79,10 +79,9 @@ export class Game {
 
   setState(state) {
     const previous = this.state;
-    if (previous === 'outro' && state !== 'outro' && state !== 'victory') this.outro.cancel();
+    const finalMemory=state==='memory'&&this.currentLevel===3&&this.outro.done;
+    if (previous === 'outro' && state !== 'outro' && state !== 'victory' && !finalMemory) this.outro.cancel();
     this.state = state;
-    this.isPaused = state !== 'playing';
-    this.isGameOver = state === 'gameover';
     if (this.container) this.container.dataset.state = state;
     if (this.ui) {
       const underlay = ['settings', 'quit'].includes(state) ? this.settingsReturnState : state;
@@ -103,7 +102,7 @@ export class Game {
     const scene = ['settings', 'quit'].includes(state) ? this.settingsReturnState : state;
     const inMap = ['playing', 'paused', 'result', 'gameover', 'memory', 'victory', 'outro'].includes(scene);
     soundManager.setMusic(scene === 'video' ? null : inMap ? `map${this.currentLevel}` : 'menu');
-    soundManager.setMusicLevel(state === 'outro' ? .28 : ['settings', 'quit', 'paused', 'result', 'gameover', 'victory'].includes(state) ? .15 : .34);
+    soundManager.setMusicLevel(state === 'outro' ? .28 : finalMemory || ['settings', 'quit', 'paused', 'result', 'gameover', 'victory'].includes(state) ? .15 : .34);
     if (['intro', 'story', 'start'].includes(scene)) soundManager.prepareMusic(`map${this.selectedLevel}`);
     else if (scene === 'playing' || scene === 'gameover') soundManager.prepareMusic('menu');
     else if (scene === 'result' || scene === 'memory') soundManager.prepareMusic(this.currentLevel < 3 ? `map${this.currentLevel + 1}` : 'menu');
@@ -128,7 +127,11 @@ export class Game {
       document.getElementById(`btn-level-${level}`)?.addEventListener('click', () => this.selectMap(level));
     }
     this.ui.btnCloseMemory.addEventListener('click', () => {
-      if (this.state !== 'memory' || !this.pendingNextLevel) return;
+      if (this.state !== 'memory') return;
+      if(this.currentLevel===3&&this.outro.done&&this.pendingNextLevel===null) {
+        this.showVictoryScreen();return;
+      }
+      if(!this.pendingNextLevel)return;
       this.startLevel(this.pendingNextLevel);
     });
     this.canvas.addEventListener('pointerdown', event => {
@@ -142,10 +145,14 @@ export class Game {
           runSettings ? this.ui.btnRestartSettings : this.ui.btnSupport, this.ui.btnExit],
         quit: [this.ui.btnCancelQuit, this.ui.btnConfirmQuit],
         gameover: [this.ui.btnLoseReplay, this.ui.btnLoseHome],
+        paused: [this.ui.btnResume],
+        memory: [this.ui.btnCloseMemory],
+        result: [this.ui.btnNext, this.ui.btnReplay, this.ui.btnResultHome],
+        victory: [this.ui.btnNext, this.ui.btnReplay, this.ui.btnResultHome],
         outro: [this.ui.btnSkipOutro, this.ui.btnNextOutro]
       };
       if (event.code === 'Tab' && dialogControls[this.state]) {
-        const controls = dialogControls[this.state].filter(control => control && !control.classList.contains('hidden'));
+        const controls = dialogControls[this.state].filter(control => control && !control.disabled && !control.classList.contains('hidden'));
         const index = controls.indexOf(document.activeElement);
         const next = event.shiftKey ? (index <= 0 ? controls.length - 1 : index - 1) : (index + 1) % controls.length;
         event.preventDefault();
@@ -162,6 +169,9 @@ export class Game {
       }
       if (event.code === 'Escape' && this.state === 'outro') {
         event.preventDefault(); this.finishOutro(); return;
+      }
+      if(event.code==='Escape' && ['playing','paused'].includes(this.state)) {
+        if(!event.repeat){event.preventDefault();this.togglePause();}return;
       }
       if (event.repeat || event.target?.closest?.('button, input, textarea, select, [contenteditable="true"]')) return;
       if (this.state === 'outro' && ['Space', 'ArrowRight', 'Enter'].includes(event.code)) {
@@ -303,7 +313,7 @@ export class Game {
 
   showMainMenu() {
     this.outro.cancel();
-    this.clearRunTimers(); this.cancelStoryVideo(); this.runId++;
+    this.clearRunTimers(); this.cancelStoryVideo();
     this.ui.endModal.classList.add('hidden');
     this.ui.memoryModal.classList.add('hidden');
     this.ui.pauseOverlay?.classList.add('hidden');
@@ -355,7 +365,9 @@ export class Game {
     this.setState(state);
     this.lastTime = null;
     if (state === 'paused') this.ui.pauseOverlay?.classList.remove('hidden');
-    this.ui.btnSettings.focus();
+    if(state==='playing')this.canvas.focus();
+    else if(state==='paused')this.ui.btnResume.focus();
+    else this.ui.btnSettings.focus();
   }
 
   startJourney(level) {
@@ -377,7 +389,6 @@ export class Game {
     if (level === 3) this.outro.preload();
     this.clearRunTimers();
     this.cancelStoryVideo();
-    this.runId++;
     this.currentLevel = level;
     this.pendingNextLevel = null;
     this.memoryRequestId = (this.memoryRequestId || 0) + 1;
@@ -393,6 +404,7 @@ export class Game {
     this.floor = 0;
     this.cumulativeInstability = 0;
     this.lastTime = null;
+    this.towerShift = 0;
     this.setState('playing');
     const src = ASSETS.BLOCKS[`map${level}`];
     const baseHeight = Block.heightForAsset(150, src, 45);
@@ -408,6 +420,7 @@ export class Game {
     this.spawnNextBlock();
     this.updateHUD();
     this.showFeedback(NARRATIVE.mapLeads[level], 3400);
+    this.canvas.focus();
     return true;
   }
 
@@ -420,7 +433,7 @@ export class Game {
       variant.width, Block.heightForAsset(variant.width, src, variant.height), variant.color, false, src);
     this.currentBlock.setSuspension(top.y, this.camera.y);
     this.currentBlock.setInstability(this.cumulativeInstability);
-    this.stars.spawnForFloor(this.floor + 1, top.y);
+    this.stars.spawnForFloor(this.floor + 1, top.y, {support:top,block:this.currentBlock});
   }
 
   evaluateRank(score, maxScore) {
@@ -466,7 +479,9 @@ export class Game {
     const block = this.currentBlock;
     if (!top || !block) return;
     const previous = { x: block.x, y: block.y };
-    for (const cue of this.hazards.update(dt, this.currentLevel, block, top.y, this.floor, this.camera.y) || []) soundManager.play(cue);
+    const previousTargetX = top.x;
+    for (const cue of this.hazards.update(dt, this.currentLevel, block, top.y, this.floor, this.camera.y, top) || []) soundManager.play(cue);
+    this.applyTowerSway();
     block.disturbance=this.currentLevel===3?this.hazards.impacts.intensity:0;
     this.hazardHintTime = Math.max(0,(this.hazardHintTime || 0)-dt);
     this.updateHazardHint();
@@ -476,7 +491,7 @@ export class Game {
     block.update(dt);
     if (block.isFalling()) {
       // Stop the swept path at the landing plane: never collect through the tower.
-      block.clipToLanding(top, previous);
+      block.clipToLanding(top, previous, previousTargetX);
       if (block.x <= 0 || block.x + block.width >= CONFIG.CANVAS_WIDTH) {
         this.handleMiss('CHẠM VIỀN! (-1 TIM)', true);
         return;
@@ -532,6 +547,7 @@ export class Game {
     this.ui.btnReplay.textContent = rank === 'S' ? 'CHƠI LẠI MÀN NÀY' : 'CHƠI LẠI ĐỂ LẤY HẠNG S';
     this.ui.endModal.classList.remove('hidden');
     this.updateMenu();
+    (this.ui.btnNext.disabled?this.ui.btnReplay:this.ui.btnNext).focus();
   }
 
   advanceLevel() {
@@ -578,10 +594,10 @@ export class Game {
 
   finishOutro() {
     if (this.state !== 'outro') return;
-    this.outro.finish(); this.showVictoryScreen();
+    this.outro.finish(); this.showMemory();
   }
 
-  showMemory(next) {
+  showMemory(next = null) {
     this.pendingNextLevel = next;
     this.setState('memory');
     this.ui.endModal.classList.add('hidden');
@@ -591,31 +607,37 @@ export class Game {
     this.ui.memoryImg.classList.add('hidden');
     this.ui.memoryFallback.classList.remove('hidden');
     const request = this.memoryRequestId;
+    const active=()=>request===this.memoryRequestId && (this.state==='memory'
+      || ['settings','quit'].includes(this.state)&&this.settingsReturnState==='memory');
     this.ui.memoryImg.onload = () => {
-      if (this.state !== 'memory' || request !== this.memoryRequestId) return;
+      if (!active()) return;
       this.ui.memoryImg.classList.remove('hidden');
       this.ui.memoryFallback.classList.add('hidden');
     };
     this.ui.memoryImg.onerror = () => {
-      if (request !== this.memoryRequestId) return;
+      if (!active()) return;
       this.ui.memoryImg.classList.add('hidden');
       this.ui.memoryFallback.classList.remove('hidden');
     };
-    const image = ASSETS.STORY_IMAGES[this.currentLevel === 1 ? 'page4' : 'page5'];
+    const image = ASSETS.STORY_IMAGES[this.currentLevel === 1 ? 'page4' : this.currentLevel===2 ? 'page5' : 'page6'];
+    this.ui.btnCloseMemory.textContent=this.currentLevel===3?'XEM TỔNG KẾT':'TIẾP TỤC HÀNH TRÌNH';
     this.ui.memoryImg.alt = memory.alt;
     if (image) this.ui.memoryImg.src = image;
     else this.ui.memoryImg.removeAttribute('src');
+    if(image && this.ui.memoryImg.complete && this.ui.memoryImg.naturalWidth>0)this.ui.memoryImg.onload();
     this.ui.memoryModal.classList.remove('hidden');
+    this.ui.btnCloseMemory.focus();
   }
 
   showVictoryScreen() {
+    this.ui.memoryModal.classList.add('hidden');
     this.setState('victory');
     const allS = Object.keys(CONFIG.LEVELS).every(level => this.storage.isMapCompleted(Number(level)));
     this.ui.endTitle.textContent = allS ? 'HOÀN THÀNH HẠNG S TẤT CẢ MAP!' : 'ĐÃ ĐI HẾT HÀNH TRÌNH!';
     this.ui.endStars.textContent = '⭐⭐⭐';
     const total = Object.values(this.runResults).reduce((sum, result) => sum + result.score, 0);
     this.ui.endScore.textContent = `Tổng điểm lượt chơi: ${total}`;
-    this.ui.endHint.textContent = `${NARRATIVE.memories[3].title}\n${NARRATIVE.memories[3].desc}\n\n${NARRATIVE.finalLine}`;
+    this.ui.endHint.textContent = NARRATIVE.finalLine;
     this.ui.btnNext.textContent = 'VỀ CHỌN MAP';
     this.ui.btnNext.disabled = false;
     this.ui.btnNext.classList.remove('disabled');
@@ -627,10 +649,12 @@ export class Game {
     if (this.state === 'playing') {
       this.setState('paused');
       this.ui.pauseOverlay?.classList.remove('hidden');
+      this.ui.btnResume?.focus();
     } else if (this.state === 'paused' && !document.hidden) {
       this.setState('playing');
       this.lastTime = null;
       this.ui.pauseOverlay?.classList.add('hidden');
+      this.canvas.focus();
     }
   }
 
@@ -685,7 +709,7 @@ export class Game {
   }
 
   clearRunTimers() {
-    for (const timer of [this.restartTimer, this.feedbackTimer, this.shakeTimer, this.edgeTimer]) clearTimeout(timer);
+    for (const timer of [this.feedbackTimer, this.shakeTimer, this.edgeTimer]) clearTimeout(timer);
   }
 
   showFeedback(text, duration = 650) {
@@ -725,28 +749,41 @@ export class Game {
     hint.classList[[2,3].includes(this.currentLevel) && this.hazardHintTime > 0 ? 'remove' : 'add']('hidden');
     const copy = this.currentLevel === 3
       ? (this.floor>=CONFIG.METEOR_IMPACT.startFloor
-        ? 'Sao băng sắp xuất hiện · Chú ý dây treo!\nRung chấn làm khối treo lắc mạnh trong chốc lát.'
+        ? 'Mỗi sao băng làm tháp và dây rung mạnh hơn.\nChờ rung dịu rồi canh thả khối!'
         : 'Lực hút thiên thể kéo khối về tâm.\nTừ tầng 6, chú ý sao băng gây rung dây!')
       : 'Hải âu đẩy khối · Gió làm lệch đường rơi.\nChú ý hướng gió trước khi thả khối!';
     if (hint.textContent !== copy) hint.textContent = copy;
   }
 
   render() {
-    if (this.state === 'outro' || (this.state === 'victory' && this.outro.done)) {
+    const scene=['settings','quit'].includes(this.state)?this.settingsReturnState:this.state;
+    // These full-screen views are opaque; do not redraw a hidden game underneath.
+    if(['intro','story','start'].includes(scene))return;
+    if (this.state === 'outro' || (this.outro.done && ['memory','victory'].includes(scene))) {
       this.outro.render(this.ctx); return;
     }
     this.bg.render(this.ctx, this.camera, this.currentLevel, this.floor);
     this.hazards.render(this.ctx, this.camera, this.currentLevel);
     this.stars.render(this.ctx, this.camera);
-    const wobble=this.currentLevel===3&&!this.character.reducedMotion?this.hazards.impacts.towerOffset:0;
-    this.ctx.save();this.ctx.translate(wobble,0);
     for (const block of this.landedBlocks) block.render(this.ctx, this.camera);
-    this.ctx.restore();
     if(this.currentBlock?.state!==BlockState.LANDED)this.currentBlock?.render(this.ctx, this.camera);
-    this.ctx.save();this.ctx.translate(wobble,0);
     this.character.render(this.ctx, this.camera);
-    this.ctx.restore();
     this.hazards.renderFeedback(this.ctx, this.camera, this.currentLevel);
+  }
+
+  applyTowerSway() {
+    if (this.currentLevel !== 3 || !this.landedBlocks.length) return;
+    const oldShift = this.towerShift || 0;
+    // Move the tower as one body: preserve all existing overlaps and keep it
+    // inside the canvas. This is real support motion, shared by drawing and collision.
+    const minShift = Math.max(...this.landedBlocks.map(b => 1 - (b.x - oldShift)));
+    const maxShift = Math.min(...this.landedBlocks.map(b => CONFIG.CANVAS_WIDTH - 1 - (b.x - oldShift + b.width)));
+    const shift = Math.max(minShift, Math.min(maxShift, this.hazards.impacts.towerOffset));
+    const dx = shift - oldShift;
+    if (dx === 0) return;
+    for (const block of this.landedBlocks) block.x += dx;
+    for (const point of new Set([this.character.position, this.character.from, this.character.target])) point.x += dx;
+    this.towerShift = shift;
   }
 
   handleMiss(reason, isWallHit = false) {

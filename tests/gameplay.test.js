@@ -81,6 +81,43 @@ test('input outside the canvas and repeating Space do not drop blocks', () => {
   assert.equal(game.currentBlock.state, BlockState.FALLING);
 });
 
+test('keyboard focus returns to gameplay after settings, and Escape works on the focused pause button', () => {
+  const game=create();game.startLevel(1);assert.equal(env.document.activeElement,game.canvas);
+  game.openSettings();game.closeSettings();assert.equal(env.document.activeElement,game.canvas);
+  env.window.dispatch('keydown',{code:'Escape',target:{closest:()=>true}});
+  assert.equal(game.state,'paused');assert.equal(env.document.activeElement,game.ui.btnResume);
+  env.window.dispatch('keydown',{code:'Tab'});assert.equal(env.document.activeElement,game.ui.btnResume);
+  env.window.dispatch('keydown',{code:'Escape',target:{closest:()=>true}});
+  assert.equal(game.state,'playing');assert.equal(env.document.activeElement,game.canvas);
+});
+
+test('memory art that finishes loading behind settings or quit is shown when returning', () => {
+  for(const overlay of ['settings','quit']) {
+    const game=create();game.startLevel(1);finish(game);game.advanceLevel();
+    assert.equal(env.document.activeElement,game.ui.btnCloseMemory);
+    game.openSettings();if(overlay==='quit')game.ui.btnExit.click();
+    game.ui.memoryImg.onload();
+    assert.equal(game.ui.memoryImg.classList.contains('hidden'),false);
+    if(overlay==='quit')game.ui.btnCancelQuit.click();game.closeSettings();
+    assert.equal(game.state,'memory');assert.equal(game.ui.memoryFallback.classList.contains('hidden'),true);
+    game.showMainMenu();game.ui.memoryImg.onload();assert.equal(game.state,'start');
+  }
+});
+
+test('result keyboard navigation skips locked Next and stays inside the result actions', () => {
+  const game=create();game.startLevel(1);finish(game,2);
+  assert.equal(env.document.activeElement,game.ui.btnReplay);
+  env.window.dispatch('keydown',{code:'Tab'});assert.equal(env.document.activeElement,game.ui.btnResultHome);
+  env.window.dispatch('keydown',{code:'Tab'});assert.equal(env.document.activeElement,game.ui.btnReplay);
+});
+
+test('opaque intro/story/menu screens do not spend frames drawing the hidden game', t => {
+  const game=create();let draws=0;t.mock.method(game.bg,'render',()=>{draws++;});
+  game.showIntro();game.render();game.showOpeningStory();game.render();game.completeOpening();game.render();
+  game.openSettings();game.render();assert.equal(draws,0);
+  game.closeSettings();game.startLevel(1);game.render();assert.equal(draws,1);
+});
+
 test('wind HUD follows current map 2 wind, freezes on pause, resets on replay and stays hidden on other maps', () => {
   const game=create();game.storage.unlockLevel(2);game.startLevel(2);
   assert.equal(game.ui.wind.textContent,'↔ GIÓ NHẸ');
@@ -114,17 +151,50 @@ test('map 2 guide and hazard feedback pause with gameplay and reset when replayi
   assert.equal(game.ui.hazardHint.classList.contains('hidden'),false);
 });
 
-test('large meteor phases freeze in settings, leave tower contacts intact and reset on replay/map change', () => {
+test('large meteor phases freeze in settings, sway the support and reset on replay/map change', () => {
   const game=create();game.storage.unlockLevel(3);game.startLevel(3);game.floor=6;
   game.hazards.impacts.untilNext=.01;game.update(.02);assert.equal(game.hazards.impacts.phase,'warning');
   game.openSettings();const remaining=game.hazards.impacts.untilNext;
   game.update(10);assert.equal(game.hazards.impacts.untilNext,remaining);assert.equal(game.hazards.impacts.phaseTime,0);
   game.closeSettings();game.update(1.01);game.update(.81);game.update(.1);
   assert.ok(game.hazards.impacts.intensity>0);assert.ok(game.currentBlock.disturbance>0);
+  assert.equal(game.hazards.impacts.impactCount,1);assert.notEqual(game.towerShift,0);
   const positions=game.landedBlocks.map(block=>[block.x,block.y]);game.render();
   assert.deepEqual(game.landedBlocks.map(block=>[block.x,block.y]),positions);
+  game.openSettings();const frozen={shift:game.towerShift,count:game.hazards.impacts.impactCount,intensity:game.hazards.impacts.intensity};
+  game.update(10);assert.deepEqual({shift:game.towerShift,count:game.hazards.impacts.impactCount,intensity:game.hazards.impacts.intensity},frozen);
   game.startLevel(3);assert.equal(game.hazards.impacts.phase,'idle');assert.equal(game.currentBlock.disturbance,0);
+  assert.equal(game.towerShift,0);assert.equal(game.hazards.impacts.impactCount,0);assert.equal(game.landedBlocks[0].x,150);
   game.startLevel(1);game.floor=10;game.update(10);assert.equal(game.hazards.impacts.phase,'idle');
+});
+
+test('meteor sway moves every tower contact and the character together, stays bounded and settles without drift', () => {
+  const game=create();game.storage.unlockLevel(3);game.startLevel(3);
+  const base=game.landedBlocks[0];
+  for(let n=0;n<8;n++) {
+    const below=game.landedBlocks.at(-1),block=new Block(below.x+3,below.y-40,120,40,'blue',true);
+    block.y=block.getLandingY(below);game.landedBlocks.push(block);
+  }
+  game.character.reset(game.landedBlocks.at(-1));
+  const positions=game.landedBlocks.map(b=>b.x),perch=game.character.position.x;
+  const impact=game.hazards.impacts;
+  Object.assign(impact,{phase:'shock',impactCount:50,phaseTime:.3,shakeRemaining:2.1});
+  for(let frame=0;frame<150;frame++) {
+    impact.update(1/60,0,base.y);impact.phaseTime+=1/60;game.applyTowerSway();
+    assert.ok(Math.abs(game.towerShift)<=7.5);
+    game.landedBlocks.forEach((b,n)=>{
+      assert.ok(Math.abs(b.x-positions[n]-game.towerShift)<1e-9);
+      if(n)assert.ok(Math.abs(b.y-b.getLandingY(game.landedBlocks[n-1]))<1e-9);
+    });
+    assert.ok(Math.abs(game.character.position.x-perch-game.towerShift)<1e-9);
+  }
+  assert.equal(game.towerShift,0);
+  game.landedBlocks.forEach((b,n)=>assert.ok(Math.abs(b.x-positions[n])<1e-9));
+  // The same moving contact must be used when reduced-motion is enabled.
+  game.character.reducedMotion=true;
+  Object.assign(impact,{phase:'shock',impactCount:7,phaseTime:.3,shakeRemaining:2.1});game.applyTowerSway();
+  assert.notEqual(game.towerShift,0);
+  game.storage.unlockLevel(2);game.startLevel(2);assert.equal(game.towerShift,0);assert.equal(game.hazards.impacts.impactCount,0);
 });
 
 test('button feedback covers nested labels and keyboard clicks, but excludes disabled controls and canvas', t => {
@@ -265,6 +335,7 @@ test('full physical playthrough collects stars, records 650 points and returns t
     if (level < 3) game.ui.btnCloseMemory.click();
   }
   assert.equal(game.state, 'outro'); game.ui.btnSkipOutro.click();
+  assert.equal(game.state,'memory');game.ui.btnCloseMemory.click();
   assert.equal(game.state, 'victory');
   assert.deepEqual(game.storage.data.completedLevels, [1, 2, 3]);
   assert.equal(game.ui.endScore.textContent, 'Tổng điểm lượt chơi: 650');
@@ -280,9 +351,10 @@ test('replaying replaces a map result and victory does not falsely claim every m
   game.ui.btnNext.click(); game.ui.btnCloseMemory.click(); finish(game, 3, 240);
   game.ui.btnNext.click();
   assert.equal(game.state, 'outro'); game.ui.btnSkipOutro.click();
+  assert.equal(game.state,'memory');game.ui.btnCloseMemory.click();
   assert.equal(game.ui.endScore.textContent, 'Tổng điểm lượt chơi: 530');
   assert.equal(game.ui.endTitle.textContent, 'ĐÃ ĐI HẾT HÀNH TRÌNH!');
-  game.ui.btnReplay.click(); finish(game, 3, 250); game.ui.btnNext.click(); game.ui.btnSkipOutro.click();
+  game.ui.btnReplay.click(); finish(game, 3, 250); game.ui.btnNext.click(); game.ui.btnSkipOutro.click();game.ui.btnCloseMemory.click();
   assert.equal(game.state, 'victory');
   assert.equal(game.ui.btnNext.onclick, undefined);
   assert.equal(game.ui.endScore.textContent, 'Tổng điểm lượt chơi: 540');
@@ -394,9 +466,9 @@ test('in-game settings offers Resume, Replay and Menu and restarting preserves s
   for (const control of [game.ui.musicVolume, game.ui.btnCloseSettings, game.ui.btnRestartSettings, game.ui.btnExit, game.ui.sfxVolume]) {
     env.window.dispatch('keydown', {code:'Tab'}); assert.equal(env.document.activeElement, control);
   }
-  const priorRun = game.runId;
+  const priorBlock = game.currentBlock;
   game.ui.btnRestartSettings.click();
-  assert.equal(game.currentLevel, 2); assert.equal(game.state, 'playing'); assert.equal(game.runId, priorRun + 1);
+  assert.equal(game.currentLevel, 2); assert.equal(game.state, 'playing'); assert.notEqual(game.currentBlock, priorBlock);
   assert.equal(game.floor, 0); assert.equal(game.score, 0); assert.equal(game.lives, 3);
   assert.equal(game.stars.collectedCount, 0); assert.equal(game.character.jumps, 0);
   assert.equal(game.character.jumping, false); assert.equal(game.camera.y, 0);

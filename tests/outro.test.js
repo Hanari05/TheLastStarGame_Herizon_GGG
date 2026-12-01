@@ -48,19 +48,29 @@ test('manual Next traverses all five shots in order and finishes exactly once wi
     assert.equal(game.ui.btnNextOutro.textContent,n===4?'KẾT THÚC':'TIẾP');
     game.ui.btnNextOutro.click();
   }
-  assert.equal(game.state,'victory');assert.equal(completed,1);
+  assert.equal(game.state,'memory');assert.equal(completed,0);
+  assert.match(game.ui.memoryTitle.textContent,/KÝ ỨC 3/);
+  assert.equal(game.ui.memoryModal.classList.contains('hidden'),false);
+  assert.equal(game.ui.endModal.classList.contains('hidden'),true);
+  assert.equal(game.ui.btnCloseMemory.textContent,'XEM TỔNG KẾT');
+  game.ui.btnCloseMemory.click();assert.equal(game.state,'victory');assert.equal(completed,1);
+  assert.equal(game.ui.memoryModal.classList.contains('hidden'),true);
+  assert.doesNotMatch(game.ui.endHint.textContent,/KÝ ỨC 3/);
   assert.equal(game.ui.endScore.textContent,'Tổng điểm lượt chơi: 270');
   assert.deepEqual(game.storage.data,saved);assert.equal(game.outro.done,true);
   game.ui.btnSkipOutro.click();game.ui.btnNextOutro.click();game.update(100);assert.equal(completed,1);
 });
 
-for(const fps of [30,60,144])test(`auto outro completes at ${fps} FPS, preserving the final artwork below results`,()=>{
+for(const fps of [30,60,144])test(`auto outro reaches memory 3 at ${fps} FPS before results`,()=>{
   const game=ready();game.advanceLevel();
   for(let n=0;n<Math.ceil(game.outro.duration*fps)+1;n++)game.update(1/fps);
-  assert.equal(game.state,'victory');assert.equal(game.outro.done,true);
+  assert.equal(game.state,'memory');assert.equal(game.outro.done,true);
   assert.equal(game.ui.outroScreen.classList.contains('hidden'),true);
-  assert.equal(game.ui.endModal.classList.contains('hidden'),false);
+  assert.equal(game.ui.endModal.classList.contains('hidden'),true);
+  assert.equal(game.ui.memoryModal.classList.contains('hidden'),false);
   env.calls.length=0;game.render();assert.ok(env.calls.some(call=>call[0]==='fillRect'));
+  game.ui.btnCloseMemory.click();assert.equal(game.state,'victory');
+  assert.equal(game.ui.endModal.classList.contains('hidden'),false);
 });
 
 test('background tab freezes the outro timeline and resuming does not skip a shot',()=>{
@@ -85,12 +95,14 @@ test('cinematic uses real frame time while gameplay keeps its physics cap; retur
 
 test('Skip and Escape finish once; subsequent replay resets the timeline and cannot accept stale controls',()=>{
   const game=ready();game.advanceLevel();
-  env.window.dispatch('keydown',{code:'Escape'});assert.equal(game.state,'victory');
+  env.window.dispatch('keydown',{code:'Escape'});assert.equal(game.state,'memory');
+  game.ui.btnCloseMemory.click();assert.equal(game.state,'victory');
   game.ui.btnReplay.click();assert.equal(game.state,'playing');assert.equal(game.floor,0);
   assert.equal(game.outro.done,false);assert.equal(game.outro.active,false);
   game.ui.btnSkipOutro.click();game.ui.btnNextOutro.click();assert.equal(game.state,'playing');
   game.floor=30;game.stars.collectedCount=3;game.handleLevelCompletion();game.advanceLevel();
-  assert.equal(game.outro.elapsed,0);game.ui.btnSkipOutro.click();assert.equal(game.state,'victory');
+  assert.equal(game.outro.elapsed,0);game.ui.btnSkipOutro.click();assert.equal(game.state,'memory');
+  game.ui.btnCloseMemory.click();assert.equal(game.state,'victory');
   game.ui.btnNext.click();assert.equal(game.state,'start');assert.equal(game.ui.btnSettings.disabled,false);
 });
 
@@ -99,6 +111,25 @@ test('returning to menu cancels the sequence and late advances cannot reopen vic
   game.update(100);game.finishOutro();game.nextOutro();
   assert.equal(game.state,'start');assert.equal(game.outro.active,false);
   assert.equal(game.ui.endModal.classList.contains('hidden'),true);
+});
+
+test('memory 3 keeps its image under settings and cannot reopen after leaving to menu',()=>{
+  const game=ready();game.advanceLevel();game.finishOutro();
+  assert.equal(game.state,'memory');assert.match(game.ui.memoryImg.src,/memory-sky-v1\.png$/);
+  assert.ok(game.ui.memoryImg.alt.length>20);assert.equal(game.pendingNextLevel,null);
+  assert.equal(env.document.activeElement,game.ui.btnCloseMemory);
+  const loaded=game.ui.memoryImg.onload;game.openSettings();loaded();game.closeSettings();
+  assert.equal(game.state,'memory');assert.equal(game.ui.memoryImg.classList.contains('hidden'),false);
+  assert.equal(game.outro.done,true);
+  game.showMainMenu();loaded();game.ui.btnCloseMemory.click();game.finishOutro();
+  assert.equal(game.state,'start');assert.equal(game.ui.endModal.classList.contains('hidden'),true);
+});
+
+test('memory 1 and 2 keep their journey button after returning from the final memory',()=>{
+  const game=ready();game.advanceLevel();game.finishOutro();
+  game.startLevel(1);game.floor=15;game.stars.collectedCount=3;game.handleLevelCompletion();game.advanceLevel();
+  assert.equal(game.ui.btnCloseMemory.textContent,'TIẾP TỤC HÀNH TRÌNH');
+  game.ui.btnCloseMemory.click();assert.equal(game.currentLevel,2);assert.equal(game.state,'playing');
 });
 
 test('outro retains map 3 music and inherits mute/volume without starting a new soundtrack',t=>{

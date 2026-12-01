@@ -24,13 +24,13 @@ export const ASSETS = {
     { src: 'assets/images/story/story-panel-4.png', width: 2070, height: 939 },
     { src: 'assets/images/story/story-panel-5.png', width: 2070, height: 1149 }
   ],
-  VIDEOS: {
-    intro: 'assets/videos/intro.mp4',
-    outro: 'assets/videos/outro.mp4'
-  },
+  // Optional video overrides can be supplied when real files are added.
+  // The current intro/outro use the illustrated sequence, not missing MP4 URLs.
+  VIDEOS: {},
   STORY_IMAGES: {
     page4: 'assets/images/story/memory-home-v2.png',
-    page5: 'assets/images/story/memory-sea-v2.png'
+    page5: 'assets/images/story/memory-sea-v2.png',
+    page6: 'assets/images/story/memory-sky-v1.png'
   },
   OUTRO: {
     sky: 'assets/images/story/outro-sky-v1.png',

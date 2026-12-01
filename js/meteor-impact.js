@@ -5,12 +5,19 @@ export class MeteorImpactSystem {
   reset() {
     this.phase='idle';this.phaseTime=0;this.untilNext=null;this.shakeRemaining=0;this.age=0;
     this.side=1;this.startY=0;this.targetY=0;
+    this.impactCount=0;
+  }
+  get strength() {
+    const spec=CONFIG.METEOR_IMPACT;
+    return Math.min(spec.maxStrength,1+Math.max(0,this.impactCount-1)*spec.strengthStep);
   }
   get intensity() {
     const elapsed=CONFIG.METEOR_IMPACT.shakeDuration-this.shakeRemaining;
-    return this.shakeRemaining>0 ? Math.min(1,elapsed/.18)*this.shakeRemaining/CONFIG.METEOR_IMPACT.shakeDuration : 0;
+    return this.shakeRemaining>0 ? this.strength*Math.min(1,elapsed/.18)*this.shakeRemaining/CONFIG.METEOR_IMPACT.shakeDuration : 0;
   }
-  get towerOffset() { return Math.sin(this.age*23)*1.6*this.intensity; }
+  get towerOffset() {
+    return Math.sin(this.phaseTime*CONFIG.METEOR_IMPACT.towerFrequency)*CONFIG.METEOR_IMPACT.towerReach*this.intensity;
+  }
   update(dt,floor,topY,cameraY=0) {
     const spec=CONFIG.METEOR_IMPACT,events=[];
     this.age+=dt;this.shakeRemaining=Math.max(0,this.shakeRemaining-dt);
@@ -30,6 +37,7 @@ export class MeteorImpactSystem {
       this.phaseTime+=dt;
       if(this.phaseTime>=spec.fallDuration) {
         this.phase='shock';this.phaseTime=0;this.shakeRemaining=spec.shakeDuration;
+        this.impactCount++;
         events.push('meteorImpact');
       }
     } else if(this.phase==='shock') {
@@ -45,7 +53,7 @@ export class MeteorImpactSystem {
     if(this.phase==='warning') {
       ctx.fillStyle='#21152ce6';ctx.beginPath();ctx.roundRect(102,224,246,29,9);ctx.fill();
       ctx.fillStyle='#ffda9c';ctx.textAlign='center';ctx.font='bold 11px sans-serif';
-      ctx.fillText('SAO BĂNG SẮP RƠI · CHÚ Ý DÂY TREO',225,243);
+      ctx.fillText('SAO BĂNG SẮP RƠI · RUNG TĂNG DẦN',225,243);
       ctx.strokeStyle='#ffd59b';ctx.lineWidth=2;
       ctx.beginPath();ctx.moveTo(x,190);ctx.lineTo(x,219);ctx.moveTo(x-5,213);ctx.lineTo(x,219);ctx.lineTo(x+5,213);ctx.stroke();
     } else if(this.phase==='falling') {

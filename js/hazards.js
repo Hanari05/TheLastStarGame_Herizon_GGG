@@ -1,5 +1,6 @@
 import { CONFIG } from './config.js';
 import { MeteorImpactSystem } from './meteor-impact.js';
+import { sweepsMovingBounds } from './collision.js';
 
 // Feedback is visual only; it never changes a collider or applies an extra force.
 function drawDirectionCue(ctx, x, y, direction, label, color, alpha) {
@@ -275,7 +276,7 @@ export class HazardManager {
     }
   }
 
-  update(dt, level, currentBlock, topBlockY, floor=0, cameraY=0) {
+  update(dt, level, currentBlock, topBlockY, floor=0, cameraY=0, support=null) {
     const events = [];
     this.feedbacks = this.feedbacks.filter(effect => (effect.life -= dt) > 0);
     if (level === 1) return events;
@@ -291,16 +292,14 @@ export class HazardManager {
 
       for (let i = this.seagulls.length - 1; i >= 0; i--) {
         const bird = this.seagulls[i];
+        const previousBounds=bird.bounds;
         bird.update(dt);
 
         if (currentBlock && !bird.hasCollided && currentBlock.isFalling()) {
-          const bounds = bird.bounds;
-          if (
-            bounds.left < currentBlock.x + currentBlock.width &&
-            bounds.right > currentBlock.x &&
-            bounds.top < currentBlock.y + currentBlock.height &&
-            bounds.bottom > currentBlock.y
-          ) {
+          const nextY=Math.min(currentBlock.y+currentBlock.dropSpeed*dt,
+            support?currentBlock.getLandingY(support):Infinity);
+          if (sweepsMovingBounds({x:currentBlock.x,y:nextY,width:currentBlock.width,height:currentBlock.height},
+            currentBlock,bird.bounds,previousBounds)) {
             bird.hasCollided = true;
             const deflectDir = bird.direction;
             currentBlock.applyDrift(deflectDir * CONFIG.SEAGULL_DEFLECTION);

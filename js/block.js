@@ -94,21 +94,26 @@ export class Block {
     this.x += dx;
   }
 
-  clipToLanding(target, previous) {
+  clipToLanding(target, previous, previousTargetX = target.x) {
     const nextX = this.x, nextY = this.y;
     if (nextY < this.getLandingY(target)) return false;
     // Wind/birds can move X during the same frame as the downward crossing.
     // Resolve time and surface together; interpolating X after computing a Y
     // contact at nextX can leave a permanent gap above a jagged silhouette.
     let before = 0, after = 1;
+    const movingTarget = { ...target };
     for (let n = 0; n < 20; n++) {
       const t = (before + after) / 2;
       this.x = previous.x + (nextX - previous.x) * t;
+      movingTarget.x = previousTargetX + (target.x - previousTargetX) * t;
       const y = previous.y + (nextY - previous.y) * t;
-      if (y >= this.getLandingY(target)) after = t;
+      if (y >= this.getLandingY(movingTarget)) after = t;
       else before = t;
     }
     this.x = previous.x + (nextX - previous.x) * after;
+    // Once contact occurs, carry the block with the support for the rest of
+    // this frame. Scoring and the rendered surface use the same relative X.
+    this.x += (target.x - previousTargetX) * (1 - after);
     // Use this exact X for collision, stars, drawing and subsequent support.
     this.y = this.getLandingY(target);
     return true;

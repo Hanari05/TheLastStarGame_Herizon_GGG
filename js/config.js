@@ -77,7 +77,9 @@ export const CONFIG = {
   METEOR_IMPACT: {
     startFloor: 6, minInterval: 5, maxInterval: 10,
     warningDuration: 1, fallDuration: .8, shakeDuration: 2.4,
-    speedBoost: .8, reachBoost: 18
+    speedBoost: .8, reachBoost: 18,
+    strengthStep: .25, maxStrength: 2.5,
+    towerReach: 3, towerFrequency: 8
   },
 
   // --- DEV-10 & DEV-11: CẤU HÌNH ITEM & ESG ---

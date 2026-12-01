@@ -2,10 +2,17 @@
 // so both the falling block and the collectible's bobbing motion are considered.
 export function sweepsCollectible(block, previous, collectible, currentY, previousY = currentY) {
   const radius = collectible.size / 2;
-  const start = [previous.x - collectible.x, previous.y - previousY];
-  const end = [block.x - collectible.x, block.y - currentY];
-  const min = [-block.width - radius, -block.height - radius];
-  const max = [radius, radius];
+  return sweepsMovingBounds(block,previous,
+    {left:collectible.x-radius,right:collectible.x+radius,top:currentY-radius,bottom:currentY+radius},
+    {left:collectible.x-radius,top:previousY-radius});
+}
+
+// Relative swept AABB, also used for small birds crossing a fast falling block.
+export function sweepsMovingBounds(block, previous, bounds, previousBounds=bounds) {
+  const start = [previous.x - previousBounds.left, previous.y - previousBounds.top];
+  const end = [block.x - bounds.left, block.y - bounds.top];
+  const min = [-block.width, -block.height];
+  const max = [bounds.right-bounds.left, bounds.bottom-bounds.top];
   let enter = 0;
   let leave = 1;
 

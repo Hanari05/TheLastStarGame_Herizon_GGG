@@ -182,14 +182,11 @@ export class SoundManager {
     this.musicLoading = key;
     try {
       // A prepared track starts synchronously, without waiting for network I/O.
-      const buffer = this.musicBuffers.get(key) || await this.loadMusic(key);
-      if (token !== this.musicRequest) return;
-      if (!buffer) {
-        // A byte-only preload may have completed just as the context unlocked.
-        this.musicLoading = null;
-        void this.changeMusic();
-        return;
-      }
+      let buffer = this.musicBuffers.get(key) || await this.loadMusic(key);
+      // A byte-only preload may finish as audio unlocks. Keep ownership of the
+      // pending request while decoding, so another gesture cannot start a copy.
+      if (!buffer && token === this.musicRequest) buffer = await this.loadMusic(key);
+      if (!buffer || token !== this.musicRequest || this.currentMusic?.key === key) return;
       const source = this.ctx.createBufferSource();
       const gain = this.ctx.createGain();
       source.buffer = buffer;
@@ -265,7 +262,8 @@ export class SoundManager {
     if (soft) gain.gain.linearRampToValueAtTime(level,now+(type === 'click' ? .006 : .012));
     gain.gain.linearRampToValueAtTime(0,now+duration);
     osc.connect(gain); gain.connect(this.sfxBus);
-    osc.onended = () => { osc.disconnect(); gain.disconnect(); };
+    const voice={source:osc,gain,effect:true};this.voices.add(voice);
+    osc.onended = () => { osc.disconnect(); gain.disconnect();this.voices.delete(voice); };
     osc.start(now); osc.stop(now+duration);
   }
 }

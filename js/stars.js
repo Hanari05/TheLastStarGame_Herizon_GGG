@@ -52,11 +52,23 @@ export class StarManager {
     this.spawnedFloors = new Set();
   }
 
-  spawnForFloor(floor, topY) {
+  spawnForFloor(floor, topY, { support, block } = {}) {
     const index = this.milestones.indexOf(floor);
     if (index < 0 || this.spawnedFloors.has(floor)) return;
     this.spawnedFloors.add(floor);
-    this.stars.push(new MemoryStar(topY - CONFIG.DROP_GAP * 0.55, index + 1));
+    const star=new MemoryStar(topY-CONFIG.DROP_GAP*.55,index+1);
+    if(support && block) {
+      // Place each memory along a reachable, well-supported drop. A random star
+      // on the opposite edge of a leaning tower must not force a missed landing.
+      const reach=block.ropeLength*Math.sin(block.maxAngle);
+      const anchor=block.width*(block.assetBounds?.anchorX ?? .5);
+      const minLeft=Math.max(1,block.pivotX-reach-anchor);
+      const maxLeft=Math.min(CONFIG.CANVAS_WIDTH-block.width-1,block.pivotX+reach-anchor);
+      const bestLeft=Math.max(minLeft,Math.min(maxLeft,support.x+(support.width-block.width)/2));
+      const variation=(star.x-80)/(CONFIG.CANVAS_WIDTH-160);
+      star.x=bestLeft+block.width*(.2+.6*variation);
+    }
+    this.stars.push(star);
   }
 
   checkCollision(fallingBlock, previous = fallingBlock) {
