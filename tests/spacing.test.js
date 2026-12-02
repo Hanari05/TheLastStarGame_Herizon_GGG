@@ -68,7 +68,8 @@ describe('visible contact and suspension', () => {
     assert.equal(stars.stars.length, 1);
     assert.equal(stars.stars[0].y, 100 - CONFIG.DROP_GAP * .55);
     stars.spawnForFloor(18, -700); assert.equal(stars.stars.length, 2);
-    assert.equal(stars.stars[1].y, -700 - CONFIG.DROP_GAP * .55);
+    assert.equal(stars.stars[1].y, -700 - CONFIG.DROP_GAP * .7);
+    assert.equal(stars.stars[0].y, -700 - CONFIG.DROP_GAP * .55);
   });
 
   test('bird collider is centered on the same position used to draw the wings', () => {

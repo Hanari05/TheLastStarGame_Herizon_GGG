@@ -22,15 +22,16 @@ Ngôi sao nhỏ trở về để tiếp tục tỏa sáng. Dưới kia, vẫn c�
 
 - **Chạm vào màn chơi hoặc nhấn Space** để thả khối đang treo.
 - Căn khối lên đỉnh tháp để giúp Star nhảy lên từng tầng. Xếp càng thẳng, điểm càng cao; mỗi khối có thể nhận tối đa **10 điểm**.
-- Thu đủ **3 sao ký ức ở mỗi map** để mở ký ức và tiếp tục hành trình.
+- Thả khối **đi qua sao**, rồi đáp lên tháp. Thu đủ **3 sao ký ức ở mỗi map** để mở ký ức và tiếp tục hành trình.
+- Sao bị lỡ sẽ trở lại ở lượt thả tiếp theo. Đủ tầng mà còn thiếu sao, bạn vẫn có thể xếp tiếp để nhặt lại; các lượt thêm **không cộng điểm**.
 - Bạn có **3 tim** trong mỗi lượt. Khối trượt khỏi đế hoặc chạm viền màn chơi sẽ làm mất một tim.
-- Đạt ít nhất **95% điểm tối đa** để nhận **hạng S**. Hạng S là thử thách riêng; chỉ cần đủ 3 sao để đi tiếp.
+- Đạt ít nhất **95% điểm tối đa** để nhận **hạng S**. Mốc điểm có thể đạt: **144/150**, **190/200**, **286/300** tương ứng 3 map. Hạng S là thử thách riêng; chỉ cần đủ 3 sao để đi tiếp.
 
 | Khu vực | Mục tiêu | Thử thách |
 | --- | --- | --- |
 | Ngoại ô thành phố | 15 tầng · 3 sao | Làm quen với nhịp dây treo và căn khối. |
 | Bãi biển lộng gió | 20 tầng · 3 sao | Quan sát hướng gió và hải âu có thể làm lệch khối đang rơi. |
-| Tầng mây & bầu trời mở | 30 tầng · 3 sao | Canh lực hút thiên thể; từ tầng 6, sao băng xuất hiện và làm tháp cùng dây treo rung mạnh dần. |
+| Tầng mây & bầu trời mở | 30 tầng · 3 sao | Canh lực hút thiên thể; từ tầng 6, sao băng xuất hiện và làm tháp cùng dây treo rung mạnh dần theo từng nhóm 4 tầng; chờ ở cùng tầng không làm rung tăng thêm. |
 
 ### Cài đặt và tạm dừng
 

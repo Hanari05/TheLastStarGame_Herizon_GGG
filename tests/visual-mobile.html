@@ -8,13 +8,13 @@
 <details id="mobile-tools"><summary aria-label="Chọn cảnh kiểm tra">⋯</summary><label>Cảnh <select id="mobile-scene" aria-label="Cảnh kiểm tra">
 <option value="intro">Intro</option><option value="story">Truyện</option><option value="menu">Menu</option><option value="settings">Cài đặt</option>
 <option value="map1">Map 1</option><option value="map2">Map 2</option><option value="map3">Map 3</option><option value="meteor">Map 3 từ tầng 6</option>
-<option value="near1">Map 1 còn thiếu 1 điểm S</option><option value="near2">Map 2 còn thiếu 1 điểm S</option><option value="near3">Map 3 còn thiếu 1 điểm S</option>
-<option value="rankS">Đạt S</option><option value="memory1">Ký ức 1</option><option value="memory2">Ký ức 2</option><option value="memory3">Ký ức 3</option><option value="victory">Tổng kết</option><option value="lose">Thua</option>
+<option value="near1">Map 1 còn thiếu 2 điểm S</option><option value="near2">Map 2 còn thiếu 2 điểm S</option><option value="near3">Map 3 còn thiếu 2 điểm S</option>
+<option value="recovery">Sao trở lại</option><option value="final-recovery">Nhặt sao sau đủ tầng</option><option value="rankS">Đạt S</option><option value="memory1">Ký ức 1</option><option value="memory2">Ký ức 2</option><option value="memory3">Ký ức 3</option><option value="victory">Tổng kết</option><option value="lose">Thua</option>
 </select></label><button id="mobile-land">Đặt chuẩn</button><pre id="mobile-report">Đang tải…</pre></details>
 <script type="module">
 import {Game} from './js/game.js';
 import {ASSETS,assetLoader,levelImages} from './js/assets.js';
-import {CONFIG} from './js/config.js';
+import {CONFIG,rankSTarget} from './js/config.js';
 import {BlockState} from './js/block.js';
 const markup=new DOMParser().parseFromString(await(await fetch('index.html')).text(),'text/html');
 document.body.append(markup.getElementById('game-container'));
@@ -25,7 +25,7 @@ game.storage.data.unlockedLevels=[1,2,3];
 game.hazards.update=()=>[]; // Stable visual previews; full hazards run in visual-gameplay.html.
 const update=game.update.bind(game),feedback=game.showFeedback.bind(game);
 game.showFeedback=(...args)=>{feedback(...args);clearTimeout(game.feedbackTimer);};
-game.update=dt=>{const hint=game.hazardHintTime;update(dt);if(game.state==='playing'){game.hazardHintTime=hint;game.updateHazardHint();}};
+game.update=dt=>{const hint=game.hazardHintTime,memory=game.memoryHintTime;update(dt);if(game.state==='playing'){game.hazardHintTime=hint;game.memoryHintTime=memory;game.updateHazardHint();}};
 const tools=document.getElementById('mobile-tools'),selector=document.getElementById('mobile-scene');
 let scenario='intro';
 function scene(value){
@@ -35,10 +35,11 @@ function scene(value){
   if(value==='settings'){game.startLevel(2);game.openSettings();}
   if(/^map[123]$/.test(value))game.startLevel(Number(value.at(-1)));
   if(value==='meteor'){game.startLevel(3);game.floor=6;game.updateHUD();game.updateHazardHint();}
+  if(['recovery','final-recovery'].includes(value)){game.startLevel(3);const top=game.landedBlocks.at(-1);game.stars.spawnForFloor(8,top.y,{support:top,block:game.currentBlock});game.floor=value==='recovery'?9:30;game.spawnNextBlock();game.updateHUD();}
   if(/^near[123]$/.test(value)||value==='rankS'){
     const level=value==='rankS'?1:Number(value.at(-1));game.startLevel(level);
     game.floor=CONFIG.LEVELS[level].targetBlocks;const max=game.floor*10;
-    game.score=value==='rankS'?max:Math.ceil(max*CONFIG.RANK_THRESHOLDS.S)-1;
+    game.score=value==='rankS'?max:rankSTarget(max)-2;
     game.stars.collectedCount=3;game.updateHUD();game.handleLevelCompletion();
   }
   if(/^memory[123]$/.test(value)){

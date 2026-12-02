@@ -99,3 +99,8 @@ button:disabled { opacity: .48; cursor: not-allowed; }
   #level-end-modal .memory-hint { margin-bottom: 16px; }
   #level-end-modal .end-actions { gap: 10px; }
 }
+
+#orientation-hint { display: none; }
+@media (orientation: landscape) and (max-height: 500px) {
+  #orientation-hint { display: block; position: fixed; left: 12px; bottom: 12px; max-width: calc((100vw - var(--available-height) * .5625) / 2 - 24px); color: #e7dcb5; font-size: 12px; line-height: 1.6; pointer-events: none; }
+}

@@ -83,7 +83,7 @@ export const CONFIG = {
     startFloor: 6, minInterval: 8, maxInterval: 12,
     warningDuration: 1.8, fallDuration: 1, shakeDuration: 2.2,
     speedBoost: .8, reachBoost: 18,
-    strengthStep: .12, maxStrength: 1.8,
+    strengthStep: .12, floorsPerStep: 4, maxStrength: 1.8,
     towerReach: 3, towerFrequency: 8
   },
 
@@ -125,3 +125,8 @@ export const CONFIG = {
 
   ITEM_SPAWN_INTERVAL_FLOORS: 3 // Cứ 3 tầng xuất hiện 1 item lơ lửng
 };
+
+// Landing scores advance in steps of two; show an attainable S target.
+export function rankSTarget(maxScore) {
+  return Math.ceil(maxScore * CONFIG.RANK_THRESHOLDS.S / 2) * 2;
+}

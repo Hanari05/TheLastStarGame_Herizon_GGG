@@ -4,9 +4,9 @@ import { sweepsMovingBounds } from './collision.js';
 
 function drawWarningBanner(ctx, text, y, color) {
   ctx.save();ctx.fillStyle='#151c38ed';ctx.strokeStyle=color;ctx.lineWidth=1;
-  ctx.beginPath();ctx.roundRect(75,y,300,28,9);ctx.fill();ctx.stroke();
-  ctx.fillStyle=color;ctx.font='bold 11px sans-serif';ctx.textAlign='center';
-  ctx.fillText(text,225,y+18);ctx.restore();
+  ctx.beginPath();ctx.roundRect(300,y,138,36,9);ctx.fill();ctx.stroke();
+  ctx.fillStyle=color;ctx.font='bold 10px sans-serif';ctx.textAlign='center';
+  text.split('\n').forEach((line,i)=>ctx.fillText(line,369,y+14+i*14));ctx.restore();
 }
 
 // Feedback is visual only; it never changes a collider or applies an extra force.
@@ -173,6 +173,7 @@ export class StormSystem {
     this.windTimer = 2;
     this.pendingWind = null;
     this.breezeTime = 0;this.breezeCooldown=2.4;this.breezeAge=0;
+    this.transitionTime = 0;
   }
 
   get indicator() {
@@ -186,17 +187,19 @@ export class StormSystem {
     };
   }
 
-  update(dt, block) {
+  update(dt, block, { allowChange = true } = {}) {
     const events=[];
+    this.transitionTime=Math.max(0,this.transitionTime-dt);
     this.breezeAge+=dt;this.breezeCooldown-=dt;this.breezeTime=Math.max(0,this.breezeTime-dt);
     if(this.pendingWind) {
       this.pendingWind.remaining=Math.max(0,this.pendingWind.remaining-dt);
       // Let a released block finish its short fall before changing the wind.
       if(this.pendingWind.remaining===0&&!block?.isFalling()) {
         this.windTarget=this.pendingWind.target;this.pendingWind=null;
+        this.transitionTime=.8;
         this.windTimer=CONFIG.WIND_MIN_INTERVAL+Math.random()*(CONFIG.WIND_MAX_INTERVAL-CONFIG.WIND_MIN_INTERVAL);
       }
-    } else {
+    } else if(allowChange) {
       this.windTimer-=dt;
       if(this.windTimer<=0) {
         const target=(Math.random()*2-1)*CONFIG.MAX_WIND_FORCE;
@@ -207,6 +210,7 @@ export class StormSystem {
           events.push('windWarning');
         } else {
           this.windTarget=target;
+          this.transitionTime=.8;
           this.windTimer=CONFIG.WIND_MIN_INTERVAL+Math.random()*(CONFIG.WIND_MAX_INTERVAL-CONFIG.WIND_MIN_INTERVAL);
         }
       }
@@ -225,7 +229,7 @@ export class StormSystem {
     if(!this.pendingWind)return;
     const target=this.pendingWind.target,ratio=Math.abs(target)/CONFIG.MAX_WIND_FORCE;
     const strength=ratio<1/3?'NHẸ':ratio<2/3?'VỪA':'MẠNH';
-    drawWarningBanner(ctx,`GIÓ SẮP ĐỔI ${target<0?'←':'→'} GIÓ ${strength}`,260,'#c7f2ff');
+    drawWarningBanner(ctx,`GIÓ SẮP ĐỔI\n${target<0?'←':'→'} GIÓ ${strength}`,640,'#c7f2ff');
   }
 
   render(ctx) {
@@ -318,6 +322,7 @@ export class HazardManager {
     if (level === 1) return events;
 
     if (level === 2) {
+      const early = floor < 8;
       if(this.seagullWarning) {
         this.seagullWarning.remaining=Math.max(0,this.seagullWarning.remaining-dt);
         if(this.seagullWarning.remaining===0) {
@@ -326,7 +331,7 @@ export class HazardManager {
         }
       } else {
         this.seagullTimer-=dt;
-        if(this.seagullTimer<=0) {
+        if(this.seagullTimer<=0 && (!early || (!this.storm.pendingWind && this.storm.transitionTime<=0))) {
           const dir=Math.random()>.5?1:-1;
           const bird=new Seagull(topBlockY-80-Math.random()*60,dir);
           this.seagullWarning={bird,remaining:CONFIG.SEAGULL_WARNING_DURATION};
@@ -335,7 +340,9 @@ export class HazardManager {
       }
 
       const previousBlock=currentBlock?.isFalling()?{x:currentBlock.x,y:currentBlock.y}:null;
-      events.push(...this.storm.update(dt, currentBlock));
+      events.push(...this.storm.update(dt, currentBlock, {
+        allowChange: !early || (!this.seagullWarning && this.seagulls.length===0)
+      }));
       // Predict the same wind-driven fall used by Game.update, without moving
       // the real block vertically twice. Clip both actors at the landing time.
       const projectedBlock=previousBlock?Object.assign(Object.create(currentBlock),{
@@ -411,7 +418,7 @@ export class HazardManager {
     this.storm.renderWarning(ctx);
     if(this.seagullWarning) {
       const bird=this.seagullWarning.bird;
-      drawWarningBanner(ctx,`HẢI ÂU SẮP BAY QUA ${bird.direction<0?'←':'→'}`,296,'#ffe7a6');
+      drawWarningBanner(ctx,`HẢI ÂU SẮP TỚI\n${bird.direction<0?'← BAY SANG TRÁI':'BAY SANG PHẢI →'}`,682,'#ffe7a6');
       const x=bird.direction>0?24:CONFIG.CANVAS_WIDTH-24;
       const y=Math.max(290,Math.min(CONFIG.CANVAS_HEIGHT-40,bird.y-camera.y));
       ctx.save();ctx.strokeStyle='#ffe7a6';ctx.lineWidth=2.5;

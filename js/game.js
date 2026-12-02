@@ -1,4 +1,4 @@
-import { CONFIG } from './config.js';
+import { CONFIG, rankSTarget } from './config.js';
 import { Camera } from './camera.js';
 import { Block, BlockState } from './block.js';
 import { HazardManager } from './hazards.js';
@@ -109,7 +109,9 @@ export class Game {
     if (scene === 'start') soundManager.prepareMusic(`map${this.selectedLevel}`);
     else if (scene === 'playing' || scene === 'gameover') soundManager.prepareMusic('menu');
     else if (scene === 'result' || scene === 'memory') soundManager.prepareMusic(this.currentLevel < 3 ? `map${this.currentLevel + 1}` : 'menu');
-    if (scene === 'result' && this.currentLevel < 3) assetLoader.warm(levelImages(this.currentLevel + 1));
+    if (scene === 'result' && this.currentLevel < 3) assetLoader.warm([
+      ...levelImages(this.currentLevel + 1), ASSETS.STORY_IMAGES[`page${this.currentLevel + 4}`]
+    ]);
     if (previous !== state && ['start', 'playing', 'intro', 'story', 'video', 'memory', 'outro'].includes(state)) soundManager.stopEffects();
     if (previous === 'playing' && ['result', 'gameover'].includes(state)) soundManager.play(state === 'result' ? 'win' : 'lose');
   }
@@ -291,6 +293,7 @@ export class Game {
     this.updateMenu();
     soundManager.prepareMusic(`map${level}`);
     assetLoader.warm(levelImages(level));
+    if(level===2)assetLoader.warm([ASSETS.STORY_IMAGES.page5]);
   }
 
   showIntro() {
@@ -443,10 +446,12 @@ export class Game {
     this.stars.setupLevel(CONFIG.LEVELS[level], base.y);
     this.hazards.setupLevel(level, base.y);
     this.hazardHintTime = level === 2 || level === 3 ? 8 : 0;
+    this.memoryHintTime = level === 1 ? 10 : 0;
+    this.memoryHintText = 'Thả khối qua sao,\nrồi đáp lên tháp.';
     this.updateHazardHint();
     this.spawnNextBlock();
     this.updateHUD();
-    const mapCue = { 1: 'Qua phố, trời mở ra.', 2: 'Ánh đèn giữa biển trời.', 3: 'Những vì sao đã rất gần.' };
+    const mapCue = { 1: 'Qua phố, trời mở ra.', 2: 'Đèn thuyền chờ ánh sao.', 3: 'Những vì sao đã rất gần.' };
     this.showFeedback(mapCue[level], 3400);
     this.canvas.focus();
     assetLoader.warm([ASSETS.STORY_IMAGES[`page${level + 3}`]]);
@@ -491,12 +496,22 @@ export class Game {
       variant.width, Block.heightForAsset(variant.width, src, variant.height), variant.color, false, src);
     this.currentBlock.setSuspension(top.y, this.camera.y);
     this.currentBlock.setInstability(this.cumulativeInstability);
-    this.stars.spawnForFloor(this.floor + 1, top.y, {support:top,block:this.currentBlock});
+    const memories = this.stars.spawnForFloor(this.floor + 1, top.y, {support:top,block:this.currentBlock});
+    if (memories?.recovered || (this.floor === 3 && this.currentLevel === 1)) {
+      this.memoryHintTime = 8;
+      this.memoryHintText = memories.recovered ? 'Sao lỡ đã trở lại.\nThả khối đi qua sao.' : 'Cho khối đi qua sao\nđể nhặt ký ức.';
+    }
+    if (this.floor >= CONFIG.LEVELS[this.currentLevel].targetBlocks && this.stars.collectedCount < 3) {
+      this.memoryHintTime = 10;
+      this.memoryHintText = 'Đủ tầng! Nhặt sao còn lỡ.\nKhông cộng thêm điểm.';
+    }
+    this.updateHazardHint();
   }
 
   evaluateRank(score, maxScore) {
+    if (score >= rankSTarget(maxScore) && maxScore > 0) return 'S';
     const ratio = maxScore > 0 ? score / maxScore : 0;
-    for (const rank of ['S', 'A', 'B']) if (ratio >= CONFIG.RANK_THRESHOLDS[rank]) return rank;
+    for (const rank of ['A', 'B']) if (ratio >= CONFIG.RANK_THRESHOLDS[rank]) return rank;
     return 'C';
   }
 
@@ -542,6 +557,7 @@ export class Game {
     this.applyTowerSway();
     block.disturbance=this.currentLevel===3?this.hazards.impacts.intensity:0;
     this.hazardHintTime = Math.max(0,(this.hazardHintTime || 0)-dt);
+    this.memoryHintTime = Math.max(0,(this.memoryHintTime || 0)-dt);
     this.updateHazardHint();
     this.updateWindHUD();
     this.stars.update(dt);
@@ -566,11 +582,13 @@ export class Game {
         this.showFeedback(`${landing.feedback} (${Math.round(landing.ratio * 100)}%)`);
         this.landedBlocks.push(block);
         this.character.jumpTo(block);
-        this.floor++;
+        const target = CONFIG.LEVELS[this.currentLevel].targetBlocks;
+        const scoring = this.floor < target;
+        if (scoring) this.floor++;
         if(this.currentLevel===3&&this.floor===CONFIG.METEOR_IMPACT.startFloor)this.hazardHintTime=6;
-        this.score += landing.score;
-        this.cumulativeInstability += Math.max(0, 0.95 - landing.ratio) * 0.4;
-        if (this.floor >= CONFIG.LEVELS[this.currentLevel].targetBlocks) this.handleLevelCompletion();
+        if (scoring) this.score += landing.score;
+        if (scoring) this.cumulativeInstability += Math.max(0, 0.95 - landing.ratio) * 0.4;
+        if (this.floor >= target && this.stars.collectedCount === 3) this.handleLevelCompletion();
         else this.spawnNextBlock();
         this.updateHUD();
       } else if (landing) this.handleMiss('TRƯỢT ĐẾ! (-1 TIM)');
@@ -595,7 +613,7 @@ export class Game {
       <div>XẾP HẠNG: <span class="rank-badge rank-${rank.toLowerCase()}">${rank}</span></div>`;
     const displayedPercent = Math.round(this.score / maxScore * 1000) / 10;
     this.ui.endScore.textContent = `Điểm kỹ năng: ${this.score}/${maxScore} (${String(displayedPercent).replace('.', ',')}%)`;
-    const sTarget = Math.ceil(maxScore * CONFIG.RANK_THRESHOLDS.S);
+    const sTarget = rankSTarget(maxScore);
     const missing = Math.max(0, sTarget - this.score);
     this.ui.endRankProgress.textContent = missing > 0
       ? `Còn thiếu ${missing} điểm để đạt hạng S · Mốc ${sTarget}/${maxScore}`
@@ -813,10 +831,11 @@ export class Game {
   updateHazardHint() {
     const hint = this.ui.hazardHint;
     if (!hint) return;
-    hint.classList[[2,3].includes(this.currentLevel) && this.hazardHintTime > 0 ? 'remove' : 'add']('hidden');
-    const copy = this.currentLevel === 3
+    const memory = this.memoryHintTime > 0;
+    hint.classList[memory || ([2,3].includes(this.currentLevel) && this.hazardHintTime > 0) ? 'remove' : 'add']('hidden');
+    const copy = memory ? this.memoryHintText : this.currentLevel === 3
       ? (this.floor>=CONFIG.METEOR_IMPACT.startFloor
-        ? 'Sao băng rung tháp và dây.\nChờ nhịp dịu rồi thả.'
+        ? 'Rung tăng theo tầng.\nChờ nhịp dịu rồi thả.'
         : 'Lực hút thiên thể kéo về tâm.\nSao băng từ tầng 6.')
       : 'Gió lệch đường rơi.\nHải âu đẩy khối.';
     if (hint.textContent !== copy) hint.textContent = copy;

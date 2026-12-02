@@ -61,6 +61,23 @@ for (const dt of [1 / 144, 1 / 60, 1 / 30, 0.1]) {
   });
 }
 
+test('missed memories return on later drops without duplicating milestones or collected memories', () => {
+  const manager=new StarManager();manager.setupLevel(CONFIG.LEVELS[1]);
+  const support=new Block(150,500,150,40,'grey',true),block=new Block(225,0,120,40,'blue');
+  block.setSuspension(support.y,0);
+  manager.spawnForFloor(4,500,{support,block});const first=manager.stars[0];
+  const previousY=first.y;
+  assert.equal(manager.spawnForFloor(5,420,{support,block}).recovered,true);
+  assert.equal(manager.stars[0],first);assert.ok(first.y<previousY);
+  assert.equal(first.previousY,first.renderY);
+  manager.spawnForFloor(9,300,{support,block});
+  assert.equal(manager.stars.length,2);assert.notEqual(manager.stars[0].y,manager.stars[1].y);
+  assert.equal(new Set(manager.stars.map(s=>s.index)).size,2);
+  first.collected=true;manager.collectedCount=1;const held=first.y;
+  manager.spawnForFloor(9,300,{support,block});manager.spawnForFloor(10,200,{support,block});
+  assert.equal(manager.stars.length,2);assert.equal(first.y,held);assert.equal(manager.collectedCount,1);
+});
+
 test('one delayed frame can collect multiple stars without missing any', () => {
   const manager = new StarManager(); manager.stars = [star(225, 500), star(225, 520), star(225, 540)];
   const block = new Block(225, 0, 120, 40, 'blue'); block.y = 460; block.drop();
@@ -193,7 +210,8 @@ for(const fps of [30,60,144]) test(`wind changes are warned once for 1.2 seconds
   assert.deepEqual(wind.update(0,block),['windWarning']);
   assert.ok(wind.pendingWind.target>150);assert.equal(wind.wind,-80);
   env.calls.length=0;wind.renderWarning(env.ctx);
-  assert.ok(env.calls.some(call=>call[0]==='fillText'&&call[1]==='GIÓ SẮP ĐỔI → GIÓ MẠNH'));
+  assert.ok(env.calls.some(call=>call[0]==='fillText'&&call[1]==='GIÓ SẮP ĐỔI'));
+  assert.ok(env.calls.some(call=>call[0]==='fillText'&&call[1]==='→ GIÓ MẠNH'));
   for(let n=0;n<Math.floor(1.2*fps)-1;n++) {
     assert.deepEqual(wind.update(1/fps,block),[]);assert.equal(wind.wind,-80);
     assert.ok(wind.pendingWind.remaining>0);
@@ -217,7 +235,8 @@ for(const fps of [30,60,144]) test(`seagulls are announced at the correct edge b
     const planned=hazards.seagullWarning.bird;
     assert.equal(hazards.seagulls.length,0);assert.equal(planned.direction,random<.5?-1:1);
     env.calls.length=0;hazards.renderFeedback(env.ctx,{y:0,isVisible:()=>true},2);
-    assert.ok(env.calls.some(call=>call[0]==='fillText'&&call[1]===`HẢI ÂU SẮP BAY QUA ${planned.direction<0?'←':'→'}`));
+    assert.ok(env.calls.some(call=>call[0]==='fillText'&&call[1]==='HẢI ÂU SẮP TỚI'));
+    assert.ok(env.calls.some(call=>call[0]==='fillText'&&call[1].includes(planned.direction<0?'SANG TRÁI':'SANG PHẢI')));
     for(let n=0;n<Math.floor(1.2*fps)-1;n++) {
       assert.deepEqual(hazards.update(1/fps,2,block,600),[]);assert.equal(hazards.seagulls.length,0);
     }
@@ -257,27 +276,48 @@ test('meteor disturbance increases hanging motion within safe edges and never sh
   b.drop();const x=b.x;b.update(.1);assert.equal(b.x,x);
 });
 
-for (const fps of [30,60,144]) test(`successive meteor impacts grow by 12 percent up to 1.8 times at ${fps} FPS`, t => {
+for (const fps of [30,60,144]) test(`meteor strength follows four-floor bands and is locked at warning time at ${fps} FPS`, t => {
   t.mock.method(Math,'random',()=>0);
   const impact=new MeteorImpactSystem(),peaks=[];
   for(let hit=1;hit<=10;hit++) {
+    const floor=[6,6,9,10,14,18,22,26,30,40][hit-1];
     impact.untilNext=0;
-    let events=impact.update(1/fps,6,500),peak=0,towerPeak=0;
+    let events=impact.update(1/fps,floor,500),peak=0,towerPeak=0;
     assert.deepEqual(events,['meteorWarning']);assert.equal(impact.impactCount,hit-1);
     let impacts=0;
     for(let frame=0;frame<fps*6;frame++) {
-      events=impact.update(1/fps,6,500);impacts+=events.filter(e=>e==='meteorImpact').length;
+      events=impact.update(1/fps,50,500);impacts+=events.filter(e=>e==='meteorImpact').length;
       peak=Math.max(peak,impact.intensity);towerPeak=Math.max(towerPeak,Math.abs(impact.towerOffset));
       if(impact.phase==='idle')break;
     }
     assert.equal(impacts,1);assert.equal(impact.impactCount,hit);
-    assert.equal(impact.strength,Math.min(1.8,1+(hit-1)*.12));
+    assert.equal(impact.strength,Math.min(1.8,1+Math.floor((floor-6)/4)*.12));
     assert.ok(towerPeak>0&&towerPeak<=5.4);assert.equal(impact.intensity,0);assert.equal(impact.towerOffset,0);
     peaks.push(peak);
   }
-  for(let n=1;n<8;n++)assert.ok(peaks[n]>peaks[n-1]);
-  assert.ok(Math.abs(peaks[7]-peaks[9])<1e-10);
+  assert.equal(peaks[0],peaks[1]);assert.equal(peaks[1],peaks[2]);
+  for(let n=3;n<10;n++)assert.ok(peaks[n]>peaks[n-1]);
   impact.reset();assert.equal(impact.impactCount,0);assert.equal(impact.strength,1);assert.equal(impact.towerOffset,0);
+});
+
+test('early map 2 separates bird and wind-change warnings while later floors permit combined pressure', t => {
+  t.mock.method(Math,'random',()=>.99);
+  const hazards=new HazardManager(),block=new Block(225,0,120,40,'blue');
+  hazards.setupLevel(2,600);hazards.seagullTimer=0;hazards.storm.windTimer=0;
+  assert.deepEqual(hazards.update(.01,2,block,600,0),['seagullWarning']);
+  assert.equal(hazards.storm.pendingWind,null);
+  hazards.update(1.3,2,block,600,0);assert.equal(hazards.seagulls.length,1);
+  assert.equal(hazards.storm.pendingWind,null);
+  hazards.seagulls=[];hazards.seagullTimer=10;
+  assert.deepEqual(hazards.update(.01,2,block,600,0),['windWarning']);
+  hazards.seagullTimer=0;hazards.update(.1,2,block,600,0);
+  assert.equal(hazards.seagullWarning,null);
+  hazards.update(1.2,2,block,600,0);hazards.update(.1,2,block,600,0);
+  assert.equal(hazards.seagullWarning,null);
+  hazards.update(.8,2,block,600,0);
+  assert.ok(hazards.update(.01,2,block,600,0).includes('seagullWarning'));
+  hazards.reset();hazards.seagullTimer=0;hazards.storm.windTimer=0;
+  assert.deepEqual(hazards.update(.01,2,block,600,8),['seagullWarning','windWarning']);
 });
 
 test('landing tracks a moving support and preserves contact and score after the rest of its sway', () => {

@@ -5,7 +5,7 @@ import { Game } from '../js/game.js';
 import { Block, BlockState } from '../js/block.js';
 import { MemoryStar } from '../js/stars.js';
 import { StorageManager } from '../js/storage.js';
-import { CONFIG } from '../js/config.js';
+import { CONFIG, rankSTarget } from '../js/config.js';
 import { ASSETS } from '../js/assets.js';
 import { soundManager } from '../js/assets.js';
 import { SettingsStore } from '../js/settings.js';
@@ -175,7 +175,8 @@ test('map 2 guide and hazard feedback pause with gameplay and reset when replayi
   assert.equal(game.ui.hazardHint.classList.contains('hidden'),true);
   game.startLevel(2);assert.equal(game.hazardHintTime,8);
   assert.equal(game.ui.hazardHint.classList.contains('hidden'),false);
-  game.startLevel(1);assert.equal(game.ui.hazardHint.classList.contains('hidden'),true);
+  game.startLevel(1);assert.match(game.ui.hazardHint.textContent,/Thả khối qua sao/);
+  assert.equal(game.ui.hazardHint.classList.contains('hidden'),false);
   game.storage.unlockLevel(3);game.startLevel(3);
   assert.match(game.ui.hazardHint.textContent,/Lực hút thiên thể/);
   assert.equal(game.ui.hazardHint.classList.contains('hidden'),false);
@@ -201,6 +202,7 @@ test('large meteor phases freeze in settings, sway the support and reset on repl
 test('map 2 advance warnings freeze in settings, resume without extra cues and reset on replay',t=>{
   t.mock.method(Math,'random',()=>.01);
   const game=create(),cues=[];game.storage.unlockLevel(2);game.startLevel(2);
+  game.floor=8; // Combined pressure is introduced only after the opening floors.
   t.mock.method(soundManager,'play',cue=>{cues.push(cue);});
   game.hazards.seagullTimer=0;Object.assign(game.hazards.storm,{wind:80,windTarget:80,windTimer:0});
   game.update(.01);assert.deepEqual(cues,['seagullWarning','windWarning']);
@@ -386,6 +388,36 @@ test('full physical playthrough collects stars, records 650 points and returns t
   game.ui.btnNext.click(); assert.equal(game.state, 'start');
   assert.equal(game.ui.startScreen.classList.contains('hidden'), false);
   assert.equal(env.elements.get('btn-level-3').disabled, false);
+});
+
+for(const level of [1,2,3])for(const fps of [30,144])test(`map ${level}: recover all missed memories after the target at ${fps} FPS without farming score or losing lives`,()=>{
+  const game=create();game.storage.unlockLevel(level);game.startLevel(level);
+  game.hazards.update=()=>[];
+  const target=CONFIG.LEVELS[level].targetBlocks;
+  const land=()=>{
+    const top=game.landedBlocks.at(-1),block=game.currentBlock;
+    block.x=top.x+(top.width-block.width)/2;game.dropBlock();
+    for(let n=0;n<fps*3&&game.currentBlock===block&&game.state==='playing';n++)game.update(1/fps);
+    assert.equal(block.state,BlockState.LANDED);
+  };
+  for(let n=0;n<target;n++){
+    game.stars.stars.filter(s=>!s.collected).forEach(s=>{s.x=-1000;});
+    land();
+  }
+  assert.equal(game.state,'playing');assert.equal(game.floor,target);
+  assert.equal(game.score,target*10);assert.equal(game.stars.collectedCount,0);
+  assert.equal(game.stars.stars.length,3);assert.match(game.ui.hazardHint.textContent,/Đủ tầng/);
+  const identities=[...game.stars.stars];
+  game.openSettings();game.update(1);assert.equal(game.state,'settings');game.closeSettings();
+  game.stars.stars.slice(1).forEach(s=>{s.x=-1000;});land();
+  assert.equal(game.stars.collectedCount,1);assert.equal(game.state,'playing');
+  assert.equal(game.score,target*10);assert.equal(game.floor,target);
+  land();
+  assert.equal(game.state,'result');assert.equal(game.stars.collectedCount,3);
+  assert.equal(game.floor,target);assert.equal(game.score,target*10);assert.equal(game.lives,3);
+  assert.deepEqual(game.stars.stars,identities);assert.equal(game.stars.stars.length,3);
+  assert.equal(game.storage.data.bestRanks[level],'S');
+  game.ui.btnReplay.click();assert.equal(game.stars.collectedCount,0);assert.equal(game.stars.stars.length,0);
 });
 
 test('replaying replaces a map result and victory does not falsely claim every map earned S', () => {
@@ -694,15 +726,15 @@ for (const level of [1, 2, 3]) test(`Map ${level}: the character jumps once per 
   assert.equal(game.character.jumping, false);
 });
 
-for (const [level, score, missing] of [[1, 142, 1], [1, 143, 0], [2, 189, 1], [2, 190, 0], [3, 284, 1], [3, 285, 0]]) {
+for (const [level, score, missing] of [[1, 142, 2], [1, 144, 0], [2, 188, 2], [2, 190, 0], [3, 284, 2], [3, 286, 0]]) {
   test(`Map ${level}: result at ${score} points displays the exact remaining S score`, () => {
     const game = create(); game.storage.unlockLevel(level); game.startLevel(level);
     finish(game, 3, score);
-    const target = Math.ceil(CONFIG.LEVELS[level].targetBlocks * 10 * CONFIG.RANK_THRESHOLDS.S);
+    const target = rankSTarget(CONFIG.LEVELS[level].targetBlocks * 10);
     assert.ok(game.ui.endRankProgress.textContent.includes(`Mốc ${target}/`));
     assert.equal(game.ui.endRankProgress.classList.contains('hidden'), false);
     assert.equal(game.ui.endRankProgress.classList.contains('rank-achieved'), missing === 0);
-    if (missing) assert.match(game.ui.endRankProgress.textContent, /Còn thiếu 1 điểm/);
+    if (missing) assert.match(game.ui.endRankProgress.textContent, /Còn thiếu 2 điểm/);
     else assert.match(game.ui.endRankProgress.textContent, /^Đã đạt hạng S/);
     if (level === 1 && score === 142) assert.match(game.ui.endScore.textContent, /94,7%/);
     assert.equal(game.evaluateRank(score, CONFIG.LEVELS[level].targetBlocks * 10), missing ? 'A' : 'S');
@@ -718,7 +750,7 @@ test('the S score message never replaces the three-star gate or appears over the
   game.showVictoryScreen();
   assert.equal(game.ui.endRankProgress.classList.contains('hidden'), true);
   game.startLevel(1); finish(game, 3, 120);
-  assert.match(game.ui.endRankProgress.textContent, /Còn thiếu 23 điểm/);
+  assert.match(game.ui.endRankProgress.textContent, /Còn thiếu 24 điểm/);
   assert.equal(game.ui.endRankProgress.classList.contains('hidden'), false);
 });
 

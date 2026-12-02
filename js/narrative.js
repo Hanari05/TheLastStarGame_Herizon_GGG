@@ -5,12 +5,12 @@ export const NARRATIVE = {
     'Tỉnh giữa bãi cỏ, Star thấy ánh sáng mình yếu đi.',
     'Thành phố sáng rực. Những vì sao khuất sau quầng đèn.',
     '“Liệu còn ai nhìn thấy mình?”',
-    'Star bước về phía trời xa, nhặt lại những mảnh ký ức.'
+    'Từng khối nâng Star lên cao. Ba ánh sao ghép lại một ký ức.'
   ],
-  objective: 'Thu đủ ba ngôi sao ở mỗi vùng để ghép lại một ký ức và mở đường đi tiếp.',
+  objective: 'Thả khối đi qua sao rồi đáp lên tháp. Ba ánh sao ghép lại một ký ức, mở đường cho Star trở về trời.',
   mapLeads: {
     1: 'Qua những mái nhà cuối phố,\nbầu trời dần mở ra.',
-    2: 'Ngoài khơi, những ánh đèn nhỏ\ntrôi giữa biển và trời.',
+    2: 'Ngoài khơi, đèn thuyền còn thức.\nNhững ánh sao vẫn dẫn lối về.',
     3: 'Thành phố nhỏ dần dưới chân.\nNhững vì sao đã ở rất gần.'
   },
   memories: {

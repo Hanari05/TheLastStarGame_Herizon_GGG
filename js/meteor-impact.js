@@ -6,10 +6,11 @@ export class MeteorImpactSystem {
     this.phase='idle';this.phaseTime=0;this.untilNext=null;this.shakeRemaining=0;this.age=0;
     this.side=1;this.startY=0;this.targetY=0;
     this.impactCount=0;
+    this.impactFloor=CONFIG.METEOR_IMPACT.startFloor;
   }
   get strength() {
     const spec=CONFIG.METEOR_IMPACT;
-    return Math.min(spec.maxStrength,1+Math.max(0,this.impactCount-1)*spec.strengthStep);
+    return Math.min(spec.maxStrength,1+Math.floor(Math.max(0,this.impactFloor-spec.startFloor)/spec.floorsPerStep)*spec.strengthStep);
   }
   get intensity() {
     const elapsed=CONFIG.METEOR_IMPACT.shakeDuration-this.shakeRemaining;
@@ -26,6 +27,9 @@ export class MeteorImpactSystem {
     if(this.phase==='idle')this.untilNext-=dt;
     if(this.phase==='idle'&&this.untilNext<=0) {
       this.phase='warning';this.phaseTime=0;this.side=Math.random()<.5?-1:1;
+      // Lock strength when announced. Waiting or climbing during the cue cannot
+      // silently increase this shock, and waiting on one floor never escalates it.
+      this.impactFloor=floor;
       events.push('meteorWarning');
     } else if(this.phase==='warning') {
       this.phaseTime+=dt;
@@ -54,9 +58,10 @@ export class MeteorImpactSystem {
     const x=this.side<0?65:385;
     ctx.save();
     if(this.phase==='warning') {
-      ctx.fillStyle='#21152ce6';ctx.beginPath();ctx.roundRect(102,224,246,29,9);ctx.fill();
+      ctx.fillStyle='#21152ce6';ctx.beginPath();ctx.roundRect(300,640,138,36,9);ctx.fill();
       ctx.fillStyle='#ffda9c';ctx.textAlign='center';ctx.font='bold 11px sans-serif';
-      ctx.fillText('SAO BĂNG SẮP RƠI · RUNG TĂNG DẦN',225,243);
+      ctx.fillText('SAO BĂNG SẮP RƠI',369,655);
+      ctx.fillText('Chờ nhịp rung dịu',369,669);
       ctx.strokeStyle='#ffd59b';ctx.lineWidth=2;
       ctx.beginPath();ctx.moveTo(x,190);ctx.lineTo(x,219);ctx.moveTo(x-5,213);ctx.lineTo(x,219);ctx.lineTo(x+5,213);ctx.stroke();
     } else if(this.phase==='falling') {

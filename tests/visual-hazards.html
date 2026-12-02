@@ -29,7 +29,7 @@ function demo(kind){
     game.hazards.seagullTimer=0;
     Object.assign(game.hazards.storm,{wind:80,windTarget:80,windTimer:0});
     const random=Math.random;Math.random=()=>.01;
-    try { cues=game.hazards.update(.01,2,game.currentBlock,game.landedBlocks.at(-1).y); }
+    try { cues=game.hazards.update(.01,2,game.currentBlock,game.landedBlocks.at(-1).y,10); }
     finally { Math.random=random; }
     game.updateWindHUD();for(const cue of cues)soundManager.play(cue);return;
   }
