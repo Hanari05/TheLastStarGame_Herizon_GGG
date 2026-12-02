@@ -141,9 +141,17 @@ export class Game {
       this.startLevel(this.pendingNextLevel);
     });
     this.canvas.addEventListener('pointerdown', event => {
+      // A second finger or a secondary mouse/pen button must not drop a block.
+      if (event.isPrimary === false || (event.button !== undefined && event.button !== 0)) return;
       event.preventDefault();
       this.dropBlock();
     });
+    const pauseForRotation = () => {
+      if (this.state === 'playing') this.togglePause();
+      this.lastTime = null;
+    };
+    window.addEventListener('orientationchange', pauseForRotation);
+    window.screen?.orientation?.addEventListener('change', pauseForRotation);
     window.addEventListener('keydown', event => {
       const runSettings = ['playing', 'paused'].includes(this.settingsReturnState);
       const dialogControls = {
@@ -808,9 +816,9 @@ export class Game {
     hint.classList[[2,3].includes(this.currentLevel) && this.hazardHintTime > 0 ? 'remove' : 'add']('hidden');
     const copy = this.currentLevel === 3
       ? (this.floor>=CONFIG.METEOR_IMPACT.startFloor
-        ? 'Sao băng báo trước khi rơi; rung tăng từ từ.\nChờ tháp dịu rồi canh thả khối!'
-        : 'Lực hút thiên thể kéo khối về tâm.\nTừ tầng 6, chú ý sao băng gây rung dây!')
-      : 'Xem cảnh báo hướng gió và hải âu sắp tới.\nChờ chúng đi qua rồi canh thả khối!';
+        ? 'Sao băng rung tháp và dây.\nChờ nhịp dịu rồi thả.'
+        : 'Lực hút thiên thể kéo về tâm.\nSao băng từ tầng 6.')
+      : 'Gió lệch đường rơi.\nHải âu đẩy khối.';
     if (hint.textContent !== copy) hint.textContent = copy;
   }
 

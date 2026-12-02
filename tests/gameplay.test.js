@@ -81,6 +81,36 @@ test('input outside the canvas and repeating Space do not drop blocks', () => {
   assert.equal(game.currentBlock.state, BlockState.FALLING);
 });
 
+test('secondary fingers, pen buttons and right clicks cannot drop the next block', () => {
+  const game=create();game.startLevel(1);
+  for(const event of [{pointerType:'touch',isPrimary:false,button:0},{pointerType:'mouse',isPrimary:true,button:2},{pointerType:'pen',isPrimary:true,button:2}]){
+    env.canvas.dispatch('pointerdown',event);assert.equal(game.currentBlock.state,BlockState.SWINGING);
+  }
+  env.canvas.dispatch('pointerdown',{pointerType:'touch',isPrimary:true,button:0});
+  assert.equal(game.currentBlock.state,BlockState.FALLING);
+  game.startLevel(1);env.canvas.dispatch('pointerdown',{pointerType:'mouse',isPrimary:true,button:0});
+  assert.equal(game.currentBlock.state,BlockState.FALLING);
+});
+
+test('rotating the screen pauses the current block without losing progress or resuming on a second event', () => {
+  const game=create();game.startLevel(1);game.floor=4;game.score=30;
+  game.dropBlock();game.update(.05);
+  const block=game.currentBlock,position={x:block.x,y:block.y};
+  env.window.dispatch('orientationchange');
+  assert.equal(game.state,'paused');assert.equal(game.lastTime,null);
+  env.window.dispatch('orientationchange');game.update(1);
+  assert.equal(game.state,'paused');assert.equal(game.currentBlock,block);
+  assert.deepEqual({x:block.x,y:block.y},position);assert.equal(game.floor,4);assert.equal(game.score,30);
+  game.togglePause();assert.equal(game.state,'playing');
+});
+
+test('orientation changes do not dismiss settings or results', () => {
+  const game=create();game.startLevel(1);game.openSettings();
+  env.window.dispatch('orientationchange');assert.equal(game.state,'settings');
+  game.closeSettings();finish(game);
+  env.window.dispatch('orientationchange');assert.equal(game.state,'result');
+});
+
 test('keyboard focus returns to gameplay after settings, and Escape works on the focused pause button', () => {
   const game=create();game.startLevel(1);assert.equal(env.document.activeElement,game.canvas);
   game.openSettings();game.closeSettings();assert.equal(env.document.activeElement,game.canvas);

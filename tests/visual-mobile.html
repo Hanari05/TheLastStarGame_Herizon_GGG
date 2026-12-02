@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><base href="../"><title>Kiểm tra mobile The Last Star</title>
+<link rel="stylesheet" href="css/style.css">
+<style>
+#mobile-tools{position:fixed;right:0;top:0;z-index:1000;color:#fff;background:#111c;border-radius:6px;font:11px system-ui;max-width:min(95vw,400px)}
+#mobile-tools summary{cursor:pointer;padding:4px 6px;text-align:right}#mobile-tools select,#mobile-tools button{font:12px system-ui;padding:7px;max-width:100%}#mobile-tools pre{font:10px monospace;white-space:pre-wrap;max-height:45vh;overflow:auto;padding:8px}
+</style>
+<details id="mobile-tools"><summary aria-label="Chọn cảnh kiểm tra">⋯</summary><label>Cảnh <select id="mobile-scene" aria-label="Cảnh kiểm tra">
+<option value="intro">Intro</option><option value="story">Truyện</option><option value="menu">Menu</option><option value="settings">Cài đặt</option>
+<option value="map1">Map 1</option><option value="map2">Map 2</option><option value="map3">Map 3</option><option value="meteor">Map 3 từ tầng 6</option>
+<option value="near1">Map 1 còn thiếu 1 điểm S</option><option value="near2">Map 2 còn thiếu 1 điểm S</option><option value="near3">Map 3 còn thiếu 1 điểm S</option>
+<option value="rankS">Đạt S</option><option value="memory1">Ký ức 1</option><option value="memory2">Ký ức 2</option><option value="memory3">Ký ức 3</option><option value="victory">Tổng kết</option><option value="lose">Thua</option>
+</select></label><button id="mobile-land">Đặt chuẩn</button><pre id="mobile-report">Đang tải…</pre></details>
+<script type="module">
+import {Game} from './js/game.js';
+import {ASSETS,assetLoader,levelImages} from './js/assets.js';
+import {CONFIG} from './js/config.js';
+import {BlockState} from './js/block.js';
+const markup=new DOMParser().parseFromString(await(await fetch('index.html')).text(),'text/html');
+document.body.append(markup.getElementById('game-container'));
+await assetLoader.preload([1,2,3].flatMap(levelImages));
+const game=new Game(document.getElementById('gameCanvas'),{initialScene:'intro'});
+game.storage.data=structuredClone(game.storage.data);game.storage.save=()=>true;game.settings.save=()=>true;
+game.storage.data.unlockedLevels=[1,2,3];
+game.hazards.update=()=>[]; // Stable visual previews; full hazards run in visual-gameplay.html.
+const update=game.update.bind(game),feedback=game.showFeedback.bind(game);
+game.showFeedback=(...args)=>{feedback(...args);clearTimeout(game.feedbackTimer);};
+game.update=dt=>{const hint=game.hazardHintTime;update(dt);if(game.state==='playing'){game.hazardHintTime=hint;game.updateHazardHint();}};
+const tools=document.getElementById('mobile-tools'),selector=document.getElementById('mobile-scene');
+let scenario='intro';
+function scene(value){
+  scenario=value;game.showMainMenu();
+  if(value==='intro')game.showIntro();
+  if(value==='story')game.showOpeningStory();
+  if(value==='settings'){game.startLevel(2);game.openSettings();}
+  if(/^map[123]$/.test(value))game.startLevel(Number(value.at(-1)));
+  if(value==='meteor'){game.startLevel(3);game.floor=6;game.updateHUD();game.updateHazardHint();}
+  if(/^near[123]$/.test(value)||value==='rankS'){
+    const level=value==='rankS'?1:Number(value.at(-1));game.startLevel(level);
+    game.floor=CONFIG.LEVELS[level].targetBlocks;const max=game.floor*10;
+    game.score=value==='rankS'?max:Math.ceil(max*CONFIG.RANK_THRESHOLDS.S)-1;
+    game.stars.collectedCount=3;game.updateHUD();game.handleLevelCompletion();
+  }
+  if(/^memory[123]$/.test(value)){
+    const level=Number(value.at(-1));game.startLevel(level);
+    if(level===3){game.floor=30;game.score=300;game.stars.collectedCount=3;game.handleLevelCompletion();game.startOutro();game.finishOutro();}
+    else game.showMemory(level+1);
+  }
+  if(value==='victory'){game.startLevel(3);game.showVictoryScreen();}
+  if(value==='lose'){game.startLevel(1);game.lives=1;game.handleMiss('Kiểm tra');}
+  tools.open=false;
+}
+selector.addEventListener('change',()=>scene(selector.value));
+document.getElementById('mobile-land').onclick=()=>{
+  if(game.state==='playing'){const top=game.landedBlocks.at(-1);game.currentBlock.x=top.x+(top.width-game.currentBlock.width)/2;game.dropBlock();}
+  tools.open=false;
+};
+const visible=el=>el&&getComputedStyle(el).display!=='none'&&getComputedStyle(el).visibility!=='hidden';
+const overlap=(a,b)=>a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top;
+function lineHits(a,b,rect){
+  let low=0,high=1;
+  for(const [p,q]of [[a.x-b.x,a.x-rect.left],[b.x-a.x,rect.right-a.x],[a.y-b.y,a.y-rect.top],[b.y-a.y,rect.bottom-a.y]]){
+    if(p===0){if(q<0)return false;continue;}
+    const t=q/p;if(p<0)low=Math.max(low,t);else high=Math.min(high,t);if(low>high)return false;
+  }return true;
+}
+function report(){
+  const frame=game.container.getBoundingClientRect(),sx=frame.width/450,sy=frame.height/800;
+  const block=game.currentBlock,star=game.character;
+  const box=(x,y,w,h)=>({left:frame.left+x*sx,right:frame.left+(x+w)*sx,top:frame.top+(y-game.camera.y)*sy,bottom:frame.top+(y-game.camera.y+h)*sy});
+  const current=block?box(block.x,block.y,block.width,block.height):null;
+  const character=star.visible?box(star.position.x-star.width/2,star.position.y-star.height,star.width,star.height):null;
+  const tips=[game.ui.feedback,game.ui.hazardHint].filter(el=>visible(el)&&getComputedStyle(el).opacity!=='0').map(el=>{
+    const rect=el.getBoundingClientRect();let rope=false;
+    if(block?.state===BlockState.SWINGING){const end=block.attachment;rope=lineHits({x:frame.left+block.pivotX*sx,y:frame.top+(block.pivotY-game.camera.y)*sy},{x:frame.left+end.x*sx,y:frame.top+(end.y-game.camera.y)*sy},rect);}
+    return {id:el.id,block:!!current&&overlap(rect,current),star:!!character&&overlap(rect,character),rope,overflow:el.scrollWidth>el.clientWidth+1};
+  });
+  const dialogs=[...game.container.querySelectorAll('.modal-overlay,.full-screen')].filter(visible).map(el=>{
+    const rect=el.getBoundingClientRect();
+    const buttons=[...el.querySelectorAll('button')].filter(visible).map(b=>{const r=b.getBoundingClientRect();return {text:b.textContent.trim(),withinView:r.top>=rect.top-1&&r.bottom<=rect.bottom+1,horizontal:r.left>=frame.left-1&&r.right<=frame.right+1,reachable:r.top-rect.top+el.scrollTop>=-1&&r.bottom-rect.top+el.scrollTop<=el.scrollHeight+1};});
+    return {id:el.id,overflowX:el.scrollWidth>el.clientWidth+1,scrollY:Math.max(0,el.scrollHeight-el.clientHeight),buttons};
+  });
+  document.getElementById('mobile-report').textContent=JSON.stringify({scenario,state:game.state,frame:{width:Math.round(frame.width),height:Math.round(frame.height)},floor:game.floor,lives:game.lives,tips,dialogs},null,2);
+}
+setInterval(report,100);scene('intro');report();
+</script></html>
