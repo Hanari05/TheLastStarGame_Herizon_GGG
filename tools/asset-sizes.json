@@ -194,5 +194,35 @@
     "lossless": true,
     "before": 2270264,
     "after": 17122
+  },
+  {
+    "source": "assets/images/backgrounds/map_2-ascent-v2.png",
+    "runtime": "assets/images/backgrounds/map_2-ascent-v2.webp",
+    "width": 724,
+    "height": 2172,
+    "lossless": false,
+    "before": 2255990,
+    "after": 274102,
+    "psnr": 42.24
+  },
+  {
+    "source": "assets/images/backgrounds/map_1-ingame-v2.png",
+    "runtime": "assets/images/backgrounds/map_1-ingame-v2.webp",
+    "width": 724,
+    "height": 2172,
+    "lossless": false,
+    "before": 2525020,
+    "after": 367366,
+    "psnr": 41.44
+  },
+  {
+    "source": "assets/images/backgrounds/map_3-ingame-v2.png",
+    "runtime": "assets/images/backgrounds/map_3-ingame-v2.webp",
+    "width": 724,
+    "height": 2172,
+    "lossless": false,
+    "before": 1825157,
+    "after": 103378,
+    "psnr": 45.5
   }
 ]

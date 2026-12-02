@@ -270,7 +270,7 @@ export class Game {
     this.ui.btnStartGame.textContent = !unlocked ? 'CHƯA MỞ KHÓA' : next > 1 ? `TIẾP TỤC MAP ${next}` : 'CHƠI';
     this.ui.btnStartGame.disabled = !unlocked;
     if (this.ui.menuBackground) {
-      this.ui.menuBackground.style.backgroundImage = `url('${ASSETS.BACKGROUNDS[`map${next}`]}')`;
+      this.ui.menuBackground.style.backgroundImage = `url('${ASSETS.MENU_BACKGROUNDS[`map${next}`]}')`;
       this.ui.menuBackground.classList[unlocked ? 'remove' : 'add']('map-locked');
     }
     if (this.ui.mapName) this.ui.mapName.textContent = `MAP ${next} · ${CONFIG.LEVELS[next].name}`;
@@ -293,7 +293,6 @@ export class Game {
     this.updateMenu();
     soundManager.prepareMusic(`map${level}`);
     assetLoader.warm(levelImages(level));
-    if(level===2)assetLoader.warm([ASSETS.STORY_IMAGES.page5]);
   }
 
   showIntro() {
@@ -429,6 +428,7 @@ export class Game {
     this.ui.edgeOverlay?.classList.remove('show');
     this.landedBlocks = [];
     this.camera.reset();
+    this.bg.reset();
     this.lives = CONFIG.MAX_LIVES;
     this.score = 0;
     this.floor = 0;
@@ -451,8 +451,7 @@ export class Game {
     this.updateHazardHint();
     this.spawnNextBlock();
     this.updateHUD();
-    const mapCue = { 1: 'Qua phố, trời mở ra.', 2: 'Đèn thuyền chờ ánh sao.', 3: 'Những vì sao đã rất gần.' };
-    this.showFeedback(mapCue[level], 3400);
+    this.showFeedback(NARRATIVE.mapLeads[level], 3400);
     this.canvas.focus();
     assetLoader.warm([ASSETS.STORY_IMAGES[`page${level + 3}`]]);
     if (document.hidden) this.togglePause();
@@ -594,6 +593,7 @@ export class Game {
       } else if (landing) this.handleMiss('TRƯỢT ĐẾ! (-1 TIM)');
     }
     this.camera.update(this.landedBlocks[this.landedBlocks.length - 1].y, dt);
+    this.bg.update(dt,this.currentLevel,this.floor);
     if (this.currentBlock?.state === BlockState.SWINGING) {
       this.currentBlock.pivotY = this.camera.y + CONFIG.ROPE_PIVOT_SCREEN_Y;
       this.currentBlock.calculateArcPosition();
@@ -798,7 +798,9 @@ export class Game {
   }
 
   showFeedback(text, duration = 650) {
-    this.ui.feedback.textContent = text.replace(/\s+/g, ' ').trim();
+    this.ui.feedback.textContent = duration > 650
+      ? text.split(/\r?\n/).map(line=>line.replace(/\s+/g,' ').trim()).join('\n').trim()
+      : text.replace(/\s+/g, ' ').trim();
     this.ui.feedback.classList[duration > 650 ? 'add' : 'remove']('narrative-cue');
     this.ui.feedback.classList.add('show');
     clearTimeout(this.feedbackTimer);
@@ -836,7 +838,7 @@ export class Game {
     const copy = memory ? this.memoryHintText : this.currentLevel === 3
       ? (this.floor>=CONFIG.METEOR_IMPACT.startFloor
         ? 'Rung tăng theo tầng.\nChờ nhịp dịu rồi thả.'
-        : 'Lực hút thiên thể kéo về tâm.\nSao băng từ tầng 6.')
+        : 'Lực hút kéo về tâm.\nSao băng từ tầng 6.')
       : 'Gió lệch đường rơi.\nHải âu đẩy khối.';
     if (hint.textContent !== copy) hint.textContent = copy;
   }

@@ -38,12 +38,17 @@ export const ASSETS = {
     window: 'assets/images/story/outro-window-v1.webp'
   },
   BACKGROUNDS: {
+    map1: 'assets/images/backgrounds/map_1-ingame-v2.webp',
+    map2: 'assets/images/backgrounds/map_2-ascent-v2.webp',
+    map3: 'assets/images/backgrounds/map_3-ingame-v2.webp'
+  },
+  MENU_BACKGROUNDS: {
     map1: 'assets/images/backgrounds/map_1.webp',
     map2: 'assets/images/backgrounds/map_2.webp',
     map3: 'assets/images/backgrounds/map_3.webp'
   },
   // Source-space ground boundary. Align with the foundation, not mid-screen.
-  BACKGROUND_GROUND_Y: { map1: 3273, map3: 5873 },
+  BACKGROUND_GROUND_Y: { map1: 1803, map3: 1762 },
   BACKGROUND_GROUND_SCREEN_Y: { map1: 640, map3: 640 },
   BLOCKS: {
     map1: 'assets/images/blocks/soil_block.webp',

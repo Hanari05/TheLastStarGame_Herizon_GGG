@@ -81,15 +81,15 @@ describe('visible contact and suspension', () => {
 
   test('Map 3 moon surface is raised, tracks the camera and meets the foundation', () => {
     const img = assetLoader.getImage(ASSETS.BACKGROUNDS.map3);
-    img.isLoaded = true; img.naturalWidth = 804; img.naturalHeight = 6694;
+    img.isLoaded = true; img.naturalWidth = 724; img.naturalHeight = 2172;
     new ParallaxBackground().render(env.ctx, { y: 0 }, 3, 0);
     const draw = env.calls.find(call => call[0] === 'drawImage');
-    const groundScreenY = draw[3] + 5873 * (draw[4] / 804);
+    const groundScreenY = draw[3] + ASSETS.BACKGROUND_GROUND_Y.map3 * (draw[4] / img.naturalWidth);
     assert.ok(Math.abs(groundScreenY - 640) < 1e-6);
     const game=new Game(env.canvas);game.storage.unlockLevel(3);game.startLevel(3);
     const base=game.landedBlocks[0];
     assert.equal(base.y+base.height,680);assert.ok(base.y<640);
-    env.calls.length=0;new ParallaxBackground().render(env.ctx,{y:-50},3,0);
+    env.calls.length=0;img.isLoaded=false;new ParallaxBackground().render(env.ctx,{y:-50},3,0);
     assert.ok(env.calls.some(call=>call[0]==='translate'&&call[2]===690));
     assert.ok(env.calls.filter(call=>call[0]==='ellipse').length>20);
   });
@@ -100,12 +100,12 @@ describe('visible contact and suspension', () => {
     assert.equal(base.y + base.height, 680);
     assert.deepEqual(game.character.position, game.character.perch(base));
     const img = assetLoader.getImage(ASSETS.BACKGROUNDS.map1);
-    img.isLoaded = true; img.naturalWidth = 804; img.naturalHeight = 4096;
+    img.isLoaded = true; img.naturalWidth = 724; img.naturalHeight = 2172;
     for (const cameraY of [0, -60]) {
       env.calls.length = 0;
       new ParallaxBackground().render(env.ctx, {y:cameraY}, 1, 0);
       const draw = env.calls.find(call => call[0] === 'drawImage');
-      const grassY = draw[3] + 3273 * (draw[4] / 804);
+      const grassY = draw[3] + ASSETS.BACKGROUND_GROUND_Y.map1 * (draw[4] / img.naturalWidth);
       assert.ok(Math.abs(grassY - (640 - cameraY)) < 1e-6);
       assert.ok(base.y < 640 && base.y + base.height > 640);
     }

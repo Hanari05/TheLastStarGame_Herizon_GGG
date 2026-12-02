@@ -10,7 +10,7 @@ export const NARRATIVE = {
   objective: 'Thả khối đi qua sao rồi đáp lên tháp. Ba ánh sao ghép lại một ký ức, mở đường cho Star trở về trời.',
   mapLeads: {
     1: 'Qua những mái nhà cuối phố,\nbầu trời dần mở ra.',
-    2: 'Ngoài khơi, đèn thuyền còn thức.\nNhững ánh sao vẫn dẫn lối về.',
+    2: 'Biển xa dần dưới chân.\nQua tầng mây, ánh sao đang đợi.',
     3: 'Thành phố nhỏ dần dưới chân.\nNhững vì sao đã ở rất gần.'
   },
   memories: {

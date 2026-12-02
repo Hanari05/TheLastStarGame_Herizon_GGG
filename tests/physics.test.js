@@ -119,6 +119,43 @@ test('camera follows the same trajectory after one second at 30 and 144 FPS', ()
   assert.ok(Math.abs(a.y - b.y) < 1e-8);
 });
 
+test('map 2 scenery ascends smoothly by floor, covers the viewport and never draws a memory painting', () => {
+  const image=assetLoader.getImage(ASSETS.BACKGROUNDS.map2);
+  image.isLoaded=true;image.naturalWidth=724;image.naturalHeight=2172;
+  const background=new ParallaxBackground(),positions=[];
+  for(const floor of [0,9,19]){
+    background.update(10,2,floor);env.calls.length=0;
+    background.render(env.ctx,{y:-floor*70},2,floor);
+    const images=env.calls.filter(call=>call[0]==='drawImage');
+    assert.equal(images.length,1);assert.equal(images[0][1],image);
+    const [, ,x,y,w,h]=images[0];assert.ok(x<=0&&y<=0&&x+w>=450&&y+h>=800);
+    positions.push(y);
+  }
+  assert.ok(positions[0]<positions[1]&&positions[1]<positions[2]);
+  background.reset();assert.equal(background.ascentProgress,0);
+  background.update(100,1,19);assert.equal(background.ascentProgress,0);
+  const a=new ParallaxBackground(),b=new ParallaxBackground();
+  for(let n=0;n<30;n++)a.update(1/30,2,10);
+  for(let n=0;n<144;n++)b.update(1/144,2,10);
+  assert.ok(Math.abs(a.ascentProgress-b.ascentProgress)<1e-10);
+});
+
+test('map 3 scenery approaches outer space through the whole climb without moving the foundation', () => {
+  const image=assetLoader.getImage(ASSETS.BACKGROUNDS.map3);
+  image.isLoaded=true;image.naturalWidth=724;image.naturalHeight=2172;
+  const background=new ParallaxBackground(),positions=[];
+  for(const floor of [0,14,29]){
+    background.update(10,3,floor);env.calls.length=0;
+    background.render(env.ctx,{y:-floor*70},3,floor);
+    const draw=env.calls.find(call=>call[0]==='drawImage');
+    assert.equal(draw[1],image);assert.ok(draw[3]<=0&&draw[3]+draw[5]>=800);
+    positions.push(draw[3]);
+  }
+  assert.ok(positions[0]<positions[1]&&positions[1]<positions[2]);
+  assert.ok(Math.abs(positions[2])<1e-8);
+  background.reset();assert.equal(background.ascentProgress,0);
+});
+
 test('wind affects falling blocks and leaves swinging blocks on their arc', () => {
   const storm = new StormSystem(); storm.wind = 100; storm.windTarget = 100; storm.windTimer = 10;
   const block = new Block(225, 0, 120, 40, 'blue');

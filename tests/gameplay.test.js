@@ -50,6 +50,16 @@ test('missing stars keep Next locked even after a perfect rank S score', () => {
   assert.equal(game.storage.isLevelUnlocked(2), false);
 });
 
+test('every map preview retains its original artwork while gameplay preloads the new backgrounds', () => {
+  const game=create();game.storage.unlockLevel(2);game.storage.unlockLevel(3);
+  for(const level of [1,2,3]){
+    game.showMainMenu();game.selectMap(level);
+    assert.equal(game.ui.menuBackground.style.backgroundImage,`url('assets/images/backgrounds/map_${level}.webp')`);
+    assert.notEqual(ASSETS.MENU_BACKGROUNDS[`map${level}`],ASSETS.BACKGROUNDS[`map${level}`]);
+    game.startLevel(level);assert.ok(game.currentBlock);assert.equal(game.currentLevel,level);
+  }
+});
+
 test('non-S score plus three stars still unlocks the next map', () => {
   const game = create(); game.startJourney(1); finish(game, 3, 90);
   assert.equal(game.storage.isMapCompleted(1), false);
@@ -109,6 +119,16 @@ test('orientation changes do not dismiss settings or results', () => {
   env.window.dispatch('orientationchange');assert.equal(game.state,'settings');
   game.closeSettings();finish(game);
   env.window.dispatch('orientationchange');assert.equal(game.state,'result');
+});
+
+test('map 2 scenery freezes with settings and returns to the distant sea on replay', () => {
+  const game=create();game.storage.unlockLevel(2);game.startLevel(2);
+  game.floor=10;game.update(.1);const progress=game.bg.ascentProgress;
+  assert.ok(progress>0);game.openSettings();game.update(5);
+  assert.equal(game.bg.ascentProgress,progress);
+  game.closeSettings();game.update(.1);assert.ok(game.bg.ascentProgress>progress);
+  game.startLevel(2);assert.equal(game.bg.ascentProgress,0);
+  game.startLevel(1);game.update(1);assert.equal(game.bg.ascentProgress,0);
 });
 
 test('keyboard focus returns to gameplay after settings, and Escape works on the focused pause button', () => {
@@ -178,7 +198,7 @@ test('map 2 guide and hazard feedback pause with gameplay and reset when replayi
   game.startLevel(1);assert.match(game.ui.hazardHint.textContent,/Thả khối qua sao/);
   assert.equal(game.ui.hazardHint.classList.contains('hidden'),false);
   game.storage.unlockLevel(3);game.startLevel(3);
-  assert.match(game.ui.hazardHint.textContent,/Lực hút thiên thể/);
+  assert.match(game.ui.hazardHint.textContent,/Lực hút kéo về tâm/);
   assert.equal(game.ui.hazardHint.classList.contains('hidden'),false);
 });
 
@@ -767,13 +787,15 @@ test('the larger character keeps its feet, crop and jump destination on the same
   assert.deepEqual(character.target, character.perch(game.landedBlocks[0]));
 });
 
-test('feedback collapses line breaks without changing its lifetime or gameplay', () => {
+test('narrative preserves balanced lines while scoring feedback stays compact with unchanged timing', () => {
   const game = create(); game.startLevel(1);
   const block = game.currentBlock;
   game.showFeedback('Qua những mái nhà\n bầu trời mở ra.', 3400);
-  assert.equal(game.ui.feedback.textContent, 'Qua những mái nhà bầu trời mở ra.');
+  assert.equal(game.ui.feedback.textContent, 'Qua những mái nhà\nbầu trời mở ra.');
+  assert.equal(env.timers.get(game.feedbackTimer).ms, 3400);
   assert.equal(game.ui.feedback.classList.contains('narrative-cue'), true);
-  game.showFeedback('HOÀN HẢO (100%)');
+  game.showFeedback('HOÀN HẢO\n(100%)');
+  assert.equal(game.ui.feedback.textContent,'HOÀN HẢO (100%)');
   assert.equal(game.ui.feedback.classList.contains('narrative-cue'), false);
   assert.equal(env.timers.get(game.feedbackTimer).ms, 650);
   assert.equal(game.currentBlock, block); assert.equal(game.score, 0); assert.equal(game.floor, 0);
