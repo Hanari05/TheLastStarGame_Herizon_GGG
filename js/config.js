@@ -52,7 +52,7 @@ export const CONFIG = {
 
   // 2. QUY CHUẨN XẾP LOẠI S/A/B/C (Tính trên % điểm tối đa: targetBlocks * 10đ)
   RANK_THRESHOLDS: {
-    S: 0.95, // Điểm >= 95% điểm tối đa -> RANK S (ĐẠT CHUẨN HOÀN THÀNH MAP)
+    S: 0.95, // Optional mastery rank; three memory stars unlock the next map.
     A: 0.80, // Điểm >= 80% -> RANK A
     B: 0.55, // Điểm >= 55% -> RANK B
     C: 0.00  // Dưới 55% -> RANK C
@@ -85,47 +85,8 @@ export const CONFIG = {
     speedBoost: .8, reachBoost: 18,
     strengthStep: .12, floorsPerStep: 4, maxStrength: 1.8,
     towerReach: 3, towerFrequency: 8
-  },
-
-  // --- DEV-10 & DEV-11: CẤU HÌNH ITEM & ESG ---
-  ITEM_TYPES: {
-    NORMAL: {
-      id: 'normal',
-      name: 'Nhà Chuẩn',
-      heightMul: 1.0,
-      maxScore: 10,
-      pollutionDelta: 2,     // Tăng nhẹ ô nhiễm ánh sáng
-      color: '#38bdf8'
-    },
-    GREEN: {
-      id: 'green',
-      name: 'Mái Xanh Sinh Thái',
-      heightMul: 1.0,
-      maxScore: 10,
-      pollutionDelta: -18,
-      color: '#22c55e'
-    },
-    GREEN_ROOF: {
-      id: 'green',
-      name: 'Mái Xanh Sinh Thái',
-      heightMul: 1.0,
-      maxScore: 10,
-      pollutionDelta: -18,   // Giảm mạnh ô nhiễm ánh sáng
-      color: '#22c55e'
-    },
-    NEON: {
-      id: 'neon',
-      name: 'Tòa Neon Đô Thị',
-      heightMul: 2.0,        // Chiều cao gấp đôi
-      maxScore: 30,          // Thang điểm tối đa 30
-      pollutionDelta: +25,   // Ô nhiễm nặng
-      color: '#ec4899'
-    }
-  },
-
-  ITEM_SPAWN_INTERVAL_FLOORS: 3 // Cứ 3 tầng xuất hiện 1 item lơ lửng
+  }
 };
-
 // Landing scores advance in steps of two; show an attainable S target.
 export function rankSTarget(maxScore) {
   return Math.ceil(maxScore * CONFIG.RANK_THRESHOLDS.S / 2) * 2;

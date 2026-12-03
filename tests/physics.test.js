@@ -4,7 +4,6 @@ import { CONFIG } from '../js/config.js';
 import { Block } from '../js/block.js';
 import { Camera } from '../js/camera.js';
 import { MemoryStar, StarManager } from '../js/stars.js';
-import { ItemManager, FloatingItem } from '../js/items.js';
 import { Seagull, Whirlwind, StormSystem, MeteorShower, HazardManager } from '../js/hazards.js';
 import { ASSETS, assetLoader } from '../js/assets.js';
 import { ParallaxBackground } from '../js/background.js';
@@ -471,23 +470,4 @@ test('tiny meteors fall diagonally, wrap safely and render star heads without to
   assert.equal(env.calls.filter(call=>call[0]==='arc').length,CONFIG.METEOR_COUNT);
 });
 
-test('changing item selection consumes only the item actually used', () => {
-  const manager = new ItemManager(); manager.selectType('green'); manager.selectType('neon');
-  assert.deepEqual(manager.inventory, { green: 1, neon: 1 });
-  assert.equal(manager.consumeNextType(), 'neon');
-  assert.deepEqual(manager.inventory, { green: 1, neon: 0 });
-  assert.equal(manager.consumeNextType(), 'normal');
-  manager.selectType('green'); manager.selectType('normal'); manager.consumeNextType();
-  assert.equal(manager.inventory.green, 1);
-});
-
-test('item spawning is once per milestone and item pickup also uses swept collision', () => {
-  const manager = new ItemManager(); manager.spawnItemIfEligible(3, 700); manager.spawnItemIfEligible(3, 700);
-  assert.equal(manager.floatingItems.length, 1);
-  const item = new FloatingItem(225, 532, 'green'); item.bobAngle = 0; item.previousY = 532;
-  manager.floatingItems = [item];
-  assert.equal(manager.checkBlockCollision({ x: 165, y: 558, width: 120, height: 40 }, { x: 165, y: 460 }), 'green');
-  assert.equal(manager.inventory.green, 2);
-  manager.reset(); manager.spawnItemIfEligible(3, 700); assert.equal(manager.floatingItems.length, 1);
-});
 });

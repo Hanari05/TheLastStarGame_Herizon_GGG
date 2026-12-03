@@ -45,12 +45,13 @@ export class Game {
     const ids = {
       floor: 'floor-counter', target: 'target-counter', score: 'score-counter',
       hearts: 'heart-counter', stars: 'star-counter', levelTitle: 'level-title', wind: 'wind-indicator', hazardHint: 'hazard-hint',
-      feedback: 'combo-feedback', edgeOverlay: 'edge-warning-overlay',
+      feedback: 'combo-feedback', narration: 'map-narration', edgeOverlay: 'edge-warning-overlay',
+      floorLabel: 'floor-label', floorProgress: 'floor-progress',
       startScreen: 'start-screen', btnStartGame: 'btn-start-game',
       memoryModal: 'memory-modal', memoryImg: 'memory-img', memoryFallback: 'memory-fallback',
       memoryTitle: 'memory-title', memoryDesc: 'memory-desc', btnCloseMemory: 'btn-close-memory',
       endModal: 'level-end-modal', endTitle: 'end-title', endStars: 'end-stars-display',
-      endScore: 'end-score-info', endRankProgress: 'end-rank-progress', endHint: 'end-memory-status', btnReplay: 'btn-replay-map',
+      endScore: 'end-score-info', endRunScope: 'end-run-scope', endRankProgress: 'end-rank-progress', endHint: 'end-memory-status', btnReplay: 'btn-replay-map',
       btnNext: 'btn-next-map', pauseOverlay: 'pause-overlay',
       btnResume: 'btn-resume', videoOverlay: 'video-overlay', video: 'story-video', btnSkipVideo: 'btn-skip-video',
       btnSettings: 'btn-settings', settingsModal: 'settings-modal', btnCloseSettings: 'btn-close-settings',
@@ -113,7 +114,7 @@ export class Game {
       ...levelImages(this.currentLevel + 1), ASSETS.STORY_IMAGES[`page${this.currentLevel + 4}`]
     ]);
     if (previous !== state && ['start', 'playing', 'intro', 'story', 'video', 'memory', 'outro'].includes(state)) soundManager.stopEffects();
-    if (previous === 'playing' && ['result', 'gameover'].includes(state)) soundManager.play(state === 'result' ? 'win' : 'lose');
+    if (previous === 'playing' && ['result', 'outro', 'gameover'].includes(state)) soundManager.play(state === 'gameover' ? 'lose' : 'win');
   }
 
   setupEvents() {
@@ -433,6 +434,8 @@ export class Game {
     this.score = 0;
     this.floor = 0;
     this.cumulativeInstability = 0;
+    this.instabilityHintShown = false;
+    this.instabilityHintTime = 0;
     this.lastTime = null;
     this.towerShift = 0;
     this.setState('playing');
@@ -451,7 +454,7 @@ export class Game {
     this.updateHazardHint();
     this.spawnNextBlock();
     this.updateHUD();
-    this.showFeedback(NARRATIVE.mapLeads[level], 3400);
+    this.showNarration(NARRATIVE.mapLeads[level]);
     this.canvas.focus();
     assetLoader.warm([ASSETS.STORY_IMAGES[`page${level + 3}`]]);
     if (document.hidden) this.togglePause();
@@ -557,6 +560,9 @@ export class Game {
     block.disturbance=this.currentLevel===3?this.hazards.impacts.intensity:0;
     this.hazardHintTime = Math.max(0,(this.hazardHintTime || 0)-dt);
     this.memoryHintTime = Math.max(0,(this.memoryHintTime || 0)-dt);
+    this.instabilityHintTime = Math.max(0,(this.instabilityHintTime || 0)-dt);
+    this.narrationTime = Math.max(0,(this.narrationTime || 0)-dt);
+    if (this.narrationTime === 0) this.ui.narration.classList.remove('show');
     this.updateHazardHint();
     this.updateWindHUD();
     this.stars.update(dt);
@@ -601,25 +607,27 @@ export class Game {
   }
 
   handleLevelCompletion() {
-    this.setState('result');
+    if (this.state !== 'playing') return;
     const maxScore = CONFIG.LEVELS[this.currentLevel].targetBlocks * 10;
     const rank = this.evaluateRank(this.score, maxScore);
     const stars = this.stars.collectedCount;
     this.runResults[this.currentLevel] = { score: this.score, rank, stars };
     const saved = this.storage.recordMapResult(this.currentLevel, this.score, rank, stars);
+    this.lastResultSaved = saved;
+    if (this.currentLevel === 3 && stars === 3 && this.floor >= CONFIG.LEVELS[3].targetBlocks) {
+      this.startOutro();
+      return;
+    }
+    this.setState('result');
+    this.ui.endRunScope.classList.add('hidden');
+    this.ui.btnResultHome.classList.remove('hidden');
     this.ui.endTitle.textContent = rank === 'S' && stars === 3
       ? `HOÀN THÀNH XUẤT SẮC MAP ${this.currentLevel}!` : `KẾT THÚC MAP ${this.currentLevel}`;
     this.ui.endStars.innerHTML = `<div class="end-star-icons">${'⭐'.repeat(stars)}${'☆'.repeat(3 - stars)}</div>
       <div>XẾP HẠNG: <span class="rank-badge rank-${rank.toLowerCase()}">${rank}</span></div>`;
     const displayedPercent = Math.round(this.score / maxScore * 1000) / 10;
     this.ui.endScore.textContent = `Điểm kỹ năng: ${this.score}/${maxScore} (${String(displayedPercent).replace('.', ',')}%)`;
-    const sTarget = rankSTarget(maxScore);
-    const missing = Math.max(0, sTarget - this.score);
-    this.ui.endRankProgress.textContent = missing > 0
-      ? `Còn thiếu ${missing} điểm để đạt hạng S · Mốc ${sTarget}/${maxScore}`
-      : `Đã đạt hạng S · Mốc ${sTarget}/${maxScore} điểm`;
-    this.ui.endRankProgress.classList.remove('hidden');
-    this.ui.endRankProgress.classList[missing === 0 ? 'add' : 'remove']('rank-achieved');
+    this.showRankProgress(this.currentLevel, this.score);
     const message = stars === 3
       ? (rank === 'S' ? 'Đã đạt hạng S và thu đủ 3/3 Sao Ký Ức!' : 'Đủ 3/3 sao để tiếp tục hành trình.')
       : `Bạn có ${stars}/3 sao. Cần đủ 3 sao để tiếp tục; hạng S được ghi nhận riêng.`;
@@ -651,7 +659,7 @@ export class Game {
   }
 
   startOutro() {
-    if (this.state !== 'result' || this.currentLevel !== 3 || this.stars.collectedCount !== 3 || this.floor < CONFIG.LEVELS[3].targetBlocks) return;
+    if (!['playing', 'result'].includes(this.state) || this.currentLevel !== 3 || this.stars.collectedCount !== 3 || this.floor < CONFIG.LEVELS[3].targetBlocks) return;
     this.clearRunTimers(); this.cancelStoryVideo();
     this.ui.endModal.classList.add('hidden');
     this.ui.feedback.classList.remove('show');
@@ -716,13 +724,24 @@ export class Game {
   showVictoryScreen() {
     this.ui.memoryModal.classList.add('hidden');
     this.setState('victory');
-    const allS = Object.keys(CONFIG.LEVELS).every(level => this.storage.isMapCompleted(Number(level)));
+    const levels = Object.keys(CONFIG.LEVELS).map(Number).filter(level => this.runResults[level]).sort((a,b)=>a-b);
+    const allS = levels.length === Object.keys(CONFIG.LEVELS).length && levels.every(level => this.runResults[level].rank === 'S');
     this.ui.endTitle.textContent = allS ? 'HOÀN THÀNH HẠNG S TẤT CẢ MAP!' : 'ĐÃ ĐI HẾT HÀNH TRÌNH!';
-    this.ui.endStars.textContent = '⭐⭐⭐';
-    const total = Object.values(this.runResults).reduce((sum, result) => sum + result.score, 0);
-    this.ui.endScore.textContent = `Tổng điểm lượt chơi: ${total}`;
-    this.ui.endRankProgress.classList.add('hidden');
-    this.ui.endHint.textContent = NARRATIVE.finalLine;
+    const result = this.runResults[3];
+    const rank = result?.rank || this.evaluateRank(this.score, CONFIG.LEVELS[3].targetBlocks * 10);
+    this.ui.endStars.innerHTML = `<div class="end-star-icons">⭐⭐⭐</div><div>MAP 3 · ${result?.score ?? this.score}/300 ĐIỂM</div><div>XẾP HẠNG: <span class="rank-badge rank-${rank.toLowerCase()}">${rank}</span></div>`;
+    const total = levels.reduce((sum, level) => sum + this.runResults[level].score, 0);
+    const maxTotal = levels.reduce((sum, level) => sum + CONFIG.LEVELS[level].targetBlocks * 10, 0);
+    this.ui.endScore.textContent = `Tổng điểm lượt chơi: ${total}/${maxTotal}`;
+    this.ui.endRunScope.textContent = levels.length === 3
+      ? 'Đã chơi đủ 3/3 map trong lượt này.'
+      : `Đã chơi ${levels.length}/3 map: ${levels.map(level=>`Map ${level}`).join(', ')}.\nTổng điểm chỉ tính các map đã chơi.`;
+    this.ui.endRunScope.classList.remove('hidden');
+    this.showRankProgress(3, result?.score ?? this.score, 'Map 3 · ');
+    this.ui.endHint.textContent = this.lastResultSaved === false
+      ? `${NARRATIVE.finalLine}\nTrình duyệt chưa lưu được tiến trình; kết quả vẫn còn trong phiên này.` : NARRATIVE.finalLine;
+    this.ui.btnReplay.textContent = rank === 'S' ? 'CHƠI LẠI MAP 3' : 'MAP 3 · CHƠI LẠI LẤY HẠNG S';
+    this.ui.btnResultHome.classList.add('hidden');
     this.ui.btnNext.textContent = 'VỀ CHỌN MAP';
     this.ui.btnNext.disabled = false;
     this.ui.btnNext.classList.remove('disabled');
@@ -795,19 +814,37 @@ export class Game {
 
   clearRunTimers() {
     for (const timer of [this.feedbackTimer, this.shakeTimer, this.edgeTimer]) clearTimeout(timer);
+    this.narrationTime = 0;
+    this.ui.narration.classList.remove('show');
+  }
+
+  showRankProgress(level, score, prefix = '') {
+    const maxScore = CONFIG.LEVELS[level].targetBlocks * 10;
+    const target = rankSTarget(maxScore), missing = Math.max(0, target - score);
+    this.ui.endRankProgress.textContent = prefix + (missing > 0
+      ? `Còn thiếu ${missing} điểm để đạt hạng S · Mốc ${target}/${maxScore}`
+      : `Đã đạt hạng S · Mốc ${target}/${maxScore} điểm`);
+    this.ui.endRankProgress.classList.remove('hidden');
+    this.ui.endRankProgress.classList[missing === 0 ? 'add' : 'remove']('rank-achieved');
+  }
+
+  showNarration(text, duration = 3400) {
+    this.ui.narration.textContent = text.split(/\r?\n/).map(line=>line.replace(/\s+/g,' ').trim()).join('\n').trim();
+    this.narrationTime = duration / 1000;
+    this.ui.narration.classList.add('show');
   }
 
   showFeedback(text, duration = 650) {
-    this.ui.feedback.textContent = duration > 650
-      ? text.split(/\r?\n/).map(line=>line.replace(/\s+/g,' ').trim()).join('\n').trim()
-      : text.replace(/\s+/g, ' ').trim();
-    this.ui.feedback.classList[duration > 650 ? 'add' : 'remove']('narrative-cue');
+    this.ui.feedback.textContent = text.replace(/\s+/g, ' ').trim();
     this.ui.feedback.classList.add('show');
     clearTimeout(this.feedbackTimer);
     this.feedbackTimer = setTimeout(() => this.ui.feedback.classList.remove('show'), duration);
   }
 
   updateHUD() {
+    const recovering = this.floor >= CONFIG.LEVELS[this.currentLevel].targetBlocks && this.stars.collectedCount < 3;
+    this.ui.floorLabel.textContent = recovering ? 'ĐỦ TẦNG' : 'TẦNG';
+    this.ui.floorProgress.classList[recovering ? 'add' : 'remove']('hidden');
     this.ui.floor.textContent = this.floor;
     this.ui.target.textContent = CONFIG.LEVELS[this.currentLevel].targetBlocks;
     this.ui.score.textContent = this.score;
@@ -815,6 +852,7 @@ export class Game {
     this.ui.stars.textContent = `${this.stars.collectedCount}/3`;
     this.ui.levelTitle.textContent = `MAP ${this.currentLevel}: ${CONFIG.LEVELS[this.currentLevel].name.toUpperCase()}`;
     this.updateWindHUD();
+    this.updateHazardHint();
   }
 
   updateWindHUD() {
@@ -833,9 +871,16 @@ export class Game {
   updateHazardHint() {
     const hint = this.ui.hazardHint;
     if (!hint) return;
+    const recovering = this.floor >= CONFIG.LEVELS[this.currentLevel].targetBlocks && this.stars.collectedCount < 3;
     const memory = this.memoryHintTime > 0;
-    hint.classList[memory || ([2,3].includes(this.currentLevel) && this.hazardHintTime > 0) ? 'remove' : 'add']('hidden');
-    const copy = memory ? this.memoryHintText : this.currentLevel === 3
+    if (!this.instabilityHintShown && this.cumulativeInstability >= .4 && !memory && !recovering && this.hazardHintTime <= 0) {
+      this.instabilityHintShown = true;
+      this.instabilityHintTime = 6;
+    }
+    const unstable = this.instabilityHintTime > 0;
+    hint.classList[recovering || memory || unstable || ([2,3].includes(this.currentLevel) && this.hazardHintTime > 0) ? 'remove' : 'add']('hidden');
+    const copy = recovering ? `ĐÃ ĐỦ TẦNG · CÒN ${3-this.stars.collectedCount} SAO\nXếp tiếp để nhặt · Không cộng điểm.`
+      : memory ? this.memoryHintText : unstable ? 'Xếp lệch làm dây lắc nhanh hơn.\nCăn thẳng để giữ nhịp.' : this.currentLevel === 3
       ? (this.floor>=CONFIG.METEOR_IMPACT.startFloor
         ? 'Rung tăng theo tầng.\nChờ nhịp dịu rồi thả.'
         : 'Lực hút kéo về tâm.\nSao băng từ tầng 6.')

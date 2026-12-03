@@ -56,7 +56,7 @@ test('manual Next traverses all five shots in order and finishes exactly once wi
   game.ui.btnCloseMemory.click();assert.equal(game.state,'victory');assert.equal(completed,1);
   assert.equal(game.ui.memoryModal.classList.contains('hidden'),true);
   assert.doesNotMatch(game.ui.endHint.textContent,/KÝ ỨC 3/);
-  assert.equal(game.ui.endScore.textContent,'Tổng điểm lượt chơi: 270');
+  assert.equal(game.ui.endScore.textContent,'Tổng điểm lượt chơi: 270/300');
   assert.deepEqual(game.storage.data,saved);assert.equal(game.outro.done,true);
   game.ui.btnSkipOutro.click();game.ui.btnNextOutro.click();game.update(100);assert.equal(completed,1);
 });

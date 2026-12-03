@@ -39,4 +39,4 @@ Nhấn nút **⚙ ở góc trên bên trái** để tạm dừng khi đang chơi
 
 Hai thanh **Sound** và **Music** điều chỉnh hiệu ứng và nhạc nền riêng biệt; kéo về **0%** để tắt từng phần. Nhạc bắt đầu sau thao tác đầu tiên của bạn.
 
-Sau map cuối, hãy theo Star trở về bầu trời qua đoạn kết, mở **Ký ức 3**, rồi chọn **Xem tổng kết** để xem tổng điểm và các lựa chọn tiếp theo.
+Hoàn thành map cuối, bạn sẽ theo Star trở về bầu trời qua đoạn kết, mở **Ký ức 3**, rồi chọn **Xem tổng kết** để xem hạng map 3, tổng điểm và các lựa chọn tiếp theo. Tổng điểm chỉ tính các map đã chơi trong lượt hiện tại.

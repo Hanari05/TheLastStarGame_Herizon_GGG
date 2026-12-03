@@ -355,9 +355,9 @@ for(const level of [1,2,3])for(const fps of [30,60,144])test(`Map ${level} at ${
       timestamp+=1000/fps;game.loop(timestamp);env.calls.length=0;
       assert.ok([falling.x,falling.y,game.camera.y].every(Number.isFinite));
     }
-    assert.ok(game.currentBlock!==falling||game.state==='result',`Map ${level} floor ${floor}: falling block stalled`);
+    assert.ok(game.currentBlock!==falling||['result','outro'].includes(game.state),`Map ${level} floor ${floor}: falling block stalled`);
   }
-  assert.equal(game.floor,CONFIG.LEVELS[level].targetBlocks);assert.equal(game.state,'result');
+  assert.equal(game.floor,CONFIG.LEVELS[level].targetBlocks);assert.equal(game.state,level===3?'outro':'result');
   if(level===2){assert.notEqual(game.hazards.storm.wind,0);assert.equal(game.hazards.whirlwinds.length,0);}
   if(level===3){assert.equal(game.hazards.meteors.particles.length,CONFIG.METEOR_COUNT);assert.equal(game.hazards.storm.wind,0);assert.equal(game.hazards.whirlwinds.length,1);}
 });
@@ -396,7 +396,7 @@ test('full physical playthrough collects stars, records 650 points and returns t
     assert.equal(game.score, target * 10);
     assert.equal(game.stars.collectedCount, 3);
     assert.equal(game.character.jumps, target, `One character hop per landed block on map ${level}`);
-    assert.equal(game.state, 'result');
+    assert.equal(game.state, level===3?'outro':'result');
     game.ui.btnNext.click();
     if (level < 3) game.ui.btnCloseMemory.click();
   }
@@ -404,7 +404,7 @@ test('full physical playthrough collects stars, records 650 points and returns t
   assert.equal(game.state,'memory');game.ui.btnCloseMemory.click();
   assert.equal(game.state, 'victory');
   assert.deepEqual(game.storage.data.completedLevels, [1, 2, 3]);
-  assert.equal(game.ui.endScore.textContent, 'Tổng điểm lượt chơi: 650');
+  assert.equal(game.ui.endScore.textContent, 'Tổng điểm lượt chơi: 650/650');
   game.ui.btnNext.click(); assert.equal(game.state, 'start');
   assert.equal(game.ui.startScreen.classList.contains('hidden'), false);
   assert.equal(env.elements.get('btn-level-3').disabled, false);
@@ -426,17 +426,18 @@ for(const level of [1,2,3])for(const fps of [30,144])test(`map ${level}: recover
   }
   assert.equal(game.state,'playing');assert.equal(game.floor,target);
   assert.equal(game.score,target*10);assert.equal(game.stars.collectedCount,0);
-  assert.equal(game.stars.stars.length,3);assert.match(game.ui.hazardHint.textContent,/Đủ tầng/);
+  assert.equal(game.stars.stars.length,3);assert.match(game.ui.hazardHint.textContent,/ĐÃ ĐỦ TẦNG/);
   const identities=[...game.stars.stars];
   game.openSettings();game.update(1);assert.equal(game.state,'settings');game.closeSettings();
   game.stars.stars.slice(1).forEach(s=>{s.x=-1000;});land();
   assert.equal(game.stars.collectedCount,1);assert.equal(game.state,'playing');
   assert.equal(game.score,target*10);assert.equal(game.floor,target);
   land();
-  assert.equal(game.state,'result');assert.equal(game.stars.collectedCount,3);
+  assert.equal(game.state,level===3?'outro':'result');assert.equal(game.stars.collectedCount,3);
   assert.equal(game.floor,target);assert.equal(game.score,target*10);assert.equal(game.lives,3);
   assert.deepEqual(game.stars.stars,identities);assert.equal(game.stars.stars.length,3);
   assert.equal(game.storage.data.bestRanks[level],'S');
+  if(level===3){game.finishOutro();game.ui.btnCloseMemory.click();}
   game.ui.btnReplay.click();assert.equal(game.stars.collectedCount,0);assert.equal(game.stars.stars.length,0);
 });
 
@@ -448,12 +449,12 @@ test('replaying replaces a map result and victory does not falsely claim every m
   game.ui.btnNext.click();
   assert.equal(game.state, 'outro'); game.ui.btnSkipOutro.click();
   assert.equal(game.state,'memory');game.ui.btnCloseMemory.click();
-  assert.equal(game.ui.endScore.textContent, 'Tổng điểm lượt chơi: 530');
+  assert.equal(game.ui.endScore.textContent, 'Tổng điểm lượt chơi: 530/650');
   assert.equal(game.ui.endTitle.textContent, 'ĐÃ ĐI HẾT HÀNH TRÌNH!');
   game.ui.btnReplay.click(); finish(game, 3, 250); game.ui.btnNext.click(); game.ui.btnSkipOutro.click();game.ui.btnCloseMemory.click();
   assert.equal(game.state, 'victory');
   assert.equal(game.ui.btnNext.onclick, undefined);
-  assert.equal(game.ui.endScore.textContent, 'Tổng điểm lượt chơi: 540');
+  assert.equal(game.ui.endScore.textContent, 'Tổng điểm lượt chơi: 540/650');
 });
 
 test('optional missing video falls through exactly once', async () => {
@@ -750,25 +751,26 @@ for (const [level, score, missing] of [[1, 142, 2], [1, 144, 0], [2, 188, 2], [2
   test(`Map ${level}: result at ${score} points displays the exact remaining S score`, () => {
     const game = create(); game.storage.unlockLevel(level); game.startLevel(level);
     finish(game, 3, score);
+    if(level===3){assert.equal(game.state,'outro');game.finishOutro();game.ui.btnCloseMemory.click();}
     const target = rankSTarget(CONFIG.LEVELS[level].targetBlocks * 10);
     assert.ok(game.ui.endRankProgress.textContent.includes(`Mốc ${target}/`));
     assert.equal(game.ui.endRankProgress.classList.contains('hidden'), false);
     assert.equal(game.ui.endRankProgress.classList.contains('rank-achieved'), missing === 0);
     if (missing) assert.match(game.ui.endRankProgress.textContent, /Còn thiếu 2 điểm/);
-    else assert.match(game.ui.endRankProgress.textContent, /^Đã đạt hạng S/);
+    else assert.match(game.ui.endRankProgress.textContent, /Đã đạt hạng S/);
     if (level === 1 && score === 142) assert.match(game.ui.endScore.textContent, /94,7%/);
     assert.equal(game.evaluateRank(score, CONFIG.LEVELS[level].targetBlocks * 10), missing ? 'A' : 'S');
     assert.equal(game.ui.btnNext.disabled, false);
   });
 }
 
-test('the S score message never replaces the three-star gate or appears over the final total', () => {
+test('the S score message preserves the three-star gate and restores normal map results after the final total', () => {
   const game = create(); game.startLevel(1); finish(game, 2, 150);
   assert.match(game.ui.endRankProgress.textContent, /^Đã đạt hạng S/);
   assert.equal(game.ui.btnNext.disabled, true);
   assert.equal(game.storage.isLevelUnlocked(2), false);
-  game.showVictoryScreen();
-  assert.equal(game.ui.endRankProgress.classList.contains('hidden'), true);
+  game.storage.unlockLevel(3);game.startLevel(3);finish(game,3,284);game.finishOutro();game.ui.btnCloseMemory.click();
+  assert.match(game.ui.endRankProgress.textContent,/Map 3 · Còn thiếu 2 điểm/);
   game.startLevel(1); finish(game, 3, 120);
   assert.match(game.ui.endRankProgress.textContent, /Còn thiếu 24 điểm/);
   assert.equal(game.ui.endRankProgress.classList.contains('hidden'), false);
@@ -787,18 +789,20 @@ test('the larger character keeps its feet, crop and jump destination on the same
   assert.deepEqual(character.target, character.perch(game.landedBlocks[0]));
 });
 
-test('narrative preserves balanced lines while scoring feedback stays compact with unchanged timing', () => {
-  const game = create(); game.startLevel(1);
-  const block = game.currentBlock;
-  game.showFeedback('Qua những mái nhà\n bầu trời mở ra.', 3400);
-  assert.equal(game.ui.feedback.textContent, 'Qua những mái nhà\nbầu trời mở ra.');
-  assert.equal(env.timers.get(game.feedbackTimer).ms, 3400);
-  assert.equal(game.ui.feedback.classList.contains('narrative-cue'), true);
-  game.showFeedback('HOÀN HẢO\n(100%)');
-  assert.equal(game.ui.feedback.textContent,'HOÀN HẢO (100%)');
-  assert.equal(game.ui.feedback.classList.contains('narrative-cue'), false);
-  assert.equal(env.timers.get(game.feedbackTimer).ms, 650);
-  assert.equal(game.currentBlock, block); assert.equal(game.score, 0); assert.equal(game.floor, 0);
+test('narration survives early drops and scoring, freezes in settings and clears between maps', () => {
+  const game=create();game.startLevel(1);game.hazards.update=()=>[];
+  game.showNarration('Qua những mái nhà\n bầu trời mở ra.');
+  const text=game.ui.narration.textContent,block=game.currentBlock;
+  assert.equal(text,'Qua những mái nhà\nbầu trời mở ra.');
+  const top=game.landedBlocks.at(-1);block.x=top.x+(top.width-block.width)/2;
+  game.dropBlock();for(let i=0;i<35;i++)game.update(1/60);
+  assert.equal(game.floor,1);assert.equal(game.score,10);
+  assert.equal(game.ui.narration.textContent,text);assert.equal(game.ui.narration.classList.contains('show'),true);
+  assert.match(game.ui.feedback.textContent,/HOÀN HẢO/);assert.equal(env.timers.get(game.feedbackTimer).ms,650);
+  const time=game.narrationTime;game.openSettings();game.update(20);game.closeSettings();assert.equal(game.narrationTime,time);
+  game.update(time+.01);assert.equal(game.ui.narration.classList.contains('show'),false);
+  game.startLevel(1);assert.equal(game.narrationTime,3.4);game.showMainMenu();assert.equal(game.narrationTime,0);
+  assert.equal(game.ui.narration.classList.contains('show'),false);
 });
 
 test('character animation freezes in settings, resumes and resets when changing maps or retrying', () => {
@@ -841,4 +845,53 @@ test('reduced motion snaps to the platform and the final jump can finish behind 
   game.update(.5); assert.equal(game.character.jumping, false);
   assert.deepEqual(game.character.position, game.character.perch(next));
 });
+
+test('instability explanation waits for pickup guidance, freezes in settings and resets on replay',()=>{
+  const game=create();game.startLevel(1);game.cumulativeInstability=.5;
+  const speed=game.currentBlock.swingSpeed;game.updateHazardHint();
+  assert.equal(game.instabilityHintShown,false);assert.match(game.ui.hazardHint.textContent,/Thả khối qua sao/);
+  game.memoryHintTime=0;game.updateHazardHint();assert.equal(game.instabilityHintTime,6);
+  assert.match(game.ui.hazardHint.textContent,/Xếp lệch làm dây lắc nhanh hơn/);
+  game.openSettings();game.update(10);game.closeSettings();assert.equal(game.instabilityHintTime,6);
+  game.update(.1);assert.equal(game.instabilityHintTime,5.9);assert.equal(game.currentBlock.swingSpeed,speed);
+  game.instabilityHintTime=0;game.updateHazardHint();assert.equal(game.instabilityHintTime,0);
+  game.startLevel(1);assert.equal(game.instabilityHintShown,false);assert.equal(game.instabilityHintTime,0);
+});
+
+test('recovery status stays visible after hint timers expire, counts missing stars and restores the floor display',()=>{
+  const game=create();game.startLevel(1);game.floor=15;game.stars.collectedCount=1;
+  game.memoryHintTime=0;game.hazardHintTime=0;game.updateHUD();game.updateHazardHint();
+  assert.equal(game.ui.floorLabel.textContent,'ĐỦ TẦNG');assert.equal(game.ui.floorProgress.classList.contains('hidden'),true);
+  assert.match(game.ui.hazardHint.textContent,/CÒN 2 SAO/);assert.match(game.ui.hazardHint.textContent,/Không cộng điểm/);
+  assert.equal(game.ui.hazardHint.classList.contains('hidden'),false);
+  game.stars.collectedCount=2;game.updateHUD();assert.match(game.ui.hazardHint.textContent,/CÒN 1 SAO/);
+  game.startLevel(1);assert.equal(game.ui.floorLabel.textContent,'TẦNG');assert.equal(game.ui.floorProgress.classList.contains('hidden'),false);
+});
+
+test('finishing map 3 enters outro directly, records once and keeps all score details until after memory 3',t=>{
+  const game=create();game.storage.unlockLevel(3);game.startJourney(3);
+  const played=[],play=soundManager.play;soundManager.play=key=>played.push(key);t.after(()=>{soundManager.play=play;});
+  let records=0;const record=game.storage.recordMapResult.bind(game.storage);
+  game.storage.recordMapResult=(...args)=>{records++;return record(...args);};
+  finish(game,3,284);assert.equal(game.state,'outro');assert.equal(records,1);
+  assert.equal(played.filter(key=>key==='win').length,1);assert.equal(game.ui.endModal.classList.contains('hidden'),true);
+  game.handleLevelCompletion();game.startOutro();assert.equal(records,1);
+  game.finishOutro();assert.equal(game.state,'memory');assert.equal(game.ui.endModal.classList.contains('hidden'),true);
+  game.ui.btnCloseMemory.click();assert.equal(game.state,'victory');assert.match(game.ui.endStars.innerHTML,/284\/300 ĐIỂM/);
+  assert.match(game.ui.endRankProgress.textContent,/Map 3 · Còn thiếu 2 điểm/);
+  assert.equal(game.ui.endScore.textContent,'Tổng điểm lượt chơi: 284/300');assert.match(game.ui.endRunScope.textContent,/1\/3 map: Map 3/);
+  assert.equal(game.ui.btnResultHome.classList.contains('hidden'),true);
+  game.startLevel(1);finish(game);assert.equal(game.ui.btnResultHome.classList.contains('hidden'),false);
+  assert.equal(game.ui.endRunScope.classList.contains('hidden'),true);
+});
+
+test('partial journeys show only played maps and historic S records never inflate this run title',()=>{
+  const game=create();for(const level of [1,2,3])game.storage.recordMapResult(level,CONFIG.LEVELS[level].targetBlocks*10,'S',3);
+  game.startJourney(2);finish(game,3,190);game.advanceLevel();game.ui.btnCloseMemory.click();finish(game,3,286);
+  game.finishOutro();game.ui.btnCloseMemory.click();
+  assert.equal(game.ui.endScore.textContent,'Tổng điểm lượt chơi: 476/500');assert.match(game.ui.endRunScope.textContent,/2\/3 map: Map 2, Map 3/);
+  assert.equal(game.ui.endTitle.textContent,'ĐÃ ĐI HẾT HÀNH TRÌNH!');
+  assert.equal(Object.hasOwn(CONFIG,'ITEM_TYPES'),false);assert.equal(Object.hasOwn(CONFIG,'ITEM_SPAWN_INTERVAL_FLOORS'),false);
+});
+
 });

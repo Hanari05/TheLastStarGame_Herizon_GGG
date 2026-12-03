@@ -79,9 +79,9 @@ document.getElementById('cases').addEventListener('click', event => {
   if(kind==='story') game.showOpeningStory();
   if(kind==='settings') { game.startLevel(1); game.openSettings(); }
   if(/^memory[12]$/.test(kind)) { const level=Number(kind.at(-1)); game.startLevel(level); game.showMemory(level+1); }
-  if(kind==='victory') { game.startLevel(3); game.showVictoryScreen(); }
+  if(kind==='victory') { game.startLevel(3);game.floor=30;game.score=284;game.stars.collectedCount=3;game.handleLevelCompletion();game.finishOutro();game.ui.btnCloseMemory.click(); }
   if(kind==='memory3') { game.startLevel(3);game.floor=30;game.score=300;game.stars.collectedCount=3;game.handleLevelCompletion();game.startOutro();game.finishOutro(); }
-  if(['outro','win3'].includes(kind)) { game.startLevel(3); game.floor=CONFIG.LEVELS[3].targetBlocks; game.score=300; game.stars.collectedCount=3; game.updateHUD(); game.handleLevelCompletion(); if(kind==='outro')game.ui.btnNext.click(); }
+  if(['outro','win3'].includes(kind)) { game.startLevel(3); game.floor=CONFIG.LEVELS[3].targetBlocks; game.score=300; game.stars.collectedCount=3; game.updateHUD(); game.handleLevelCompletion();  }
   if(/^map[123]$/.test(kind)) game.startLevel(Number(kind.at(-1)));
   if(kind==='win') { game.startLevel(1);game.floor=CONFIG.LEVELS[1].targetBlocks;game.score=150;game.stars.collectedCount=3;game.updateHUD();game.handleLevelCompletion(); }
   if(kind==='near-s') { game.startLevel(1);game.floor=15;game.score=142;game.stars.collectedCount=3;game.updateHUD();game.handleLevelCompletion(); }

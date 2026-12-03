@@ -56,7 +56,7 @@ game.update=dt=>{
   for(let step=0;step<6&&active;step++){
     if(game.state==='loading')break;
     if(repro){originalUpdate(1/30);results.push({map:3,fromFloor:10,toFloor:game.floor,passed:game.floor===11});finish();break;}
-    if(game.state==='result'){
+    if(['result','outro'].includes(game.state)){
       results.push({map:game.currentLevel,floors:game.floor,lives:game.lives,stars:game.stars.collectedCount,score:game.score,maxScore:CONFIG.LEVELS[game.currentLevel].targetBlocks*10,passed:game.floor===CONFIG.LEVELS[game.currentLevel].targetBlocks&&game.stars.collectedCount===3&&game.score<=CONFIG.LEVELS[game.currentLevel].targetBlocks*10});
       if(!levels.length){finish();break;}
       game.startLevel(levels.shift());age=0;falling=null;
